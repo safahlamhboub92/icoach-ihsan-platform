@@ -750,3 +750,108 @@ body.client-mode .top-header { border-bottom-color: #34D399; }
   border-radius: 14px;
   padding: 12px 14px;
 }
+
+/* Interactive Upgrade Styles: Meters, Triad Phase Bar, Guided Letting Go & SVG Animations */
+.meter-rose { background: #E11D48; }
+.meter-teal { background: #0D9488; }
+.meter-gold { background: #B38E44; }
+.meter-emerald { background: #059669; }
+
+.stepper-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.triad-phase-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--cream-bg);
+  border: 1px solid var(--card-border);
+  overflow: hidden;
+  position: relative;
+}
+
+.triad-phase-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #2D7E79, #B38E44);
+  transition: width 0.5s ease;
+}
+
+.net-leverage-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.let-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--cream-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+}
+
+.let-step-pill {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid var(--card-border);
+  background: #FFFFFF;
+  color: var(--slate-dark);
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.let-step-pill.active {
+  background: var(--slate-dark);
+  color: var(--gold-light);
+  border-color: var(--gold-royal);
+  transform: scale(1.08);
+}
+
+.let-step-pill.done {
+  background: #ECFDF5;
+  color: #065F46;
+  border-color: #10B981;
+}
+
+@keyframes neuralDash {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+.neural-flow {
+  animation: neuralDash 1.6s linear infinite;
+}
+
+@keyframes ringPing {
+  0% { transform: scale(0.95); opacity: 0.75; }
+  50% { transform: scale(1.12); opacity: 0.25; }
+  100% { transform: scale(0.95); opacity: 0.75; }
+}
+
+.neuro-ring-ping {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ringPing 2s ease-in-out infinite;
+}
+
+@keyframes calmBreath {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+.calm-pulse-slow {
+  animation: calmBreath 3.6s ease-in-out infinite;
+}
+
+.stress-pulse-slow {
+  animation: calmBreath 1.2s ease-in-out infinite;
+}

@@ -537,22 +537,57 @@
 
     if (mod === 5) {
       const d = DATA.m5[state.lang];
+      const ar = state.lang === 'ar';
       const node = d.neuroNodes[state.activeNeuro];
+      const nMode = state.neuroStateMode === 'stress' ? 'stress' : 'faith';
+      const isStress = nMode === 'stress';
+      const meters = isStress ? [
+        { lbl: ar ? 'الإنذار العصبي / الكورتيزول' : 'Threat / Cortisol', val: 82, cls: 'meter-rose' },
+        { lbl: ar ? 'تنظيم العصب الحائر (الهدوء)' : 'Vagal Calm Tone', val: 28, cls: 'meter-teal' },
+        { lbl: ar ? 'وضوح القشرة الجبهية' : 'Prefrontal Clarity', val: 38, cls: 'meter-gold' },
+        { lbl: ar ? 'تناغم نبض القلب' : 'Heart Coherence', val: 32, cls: 'meter-emerald' },
+      ] : [
+        { lbl: ar ? 'الإنذار العصبي / الكورتيزول' : 'Threat / Cortisol', val: 26, cls: 'meter-rose' },
+        { lbl: ar ? 'تنظيم العصب الحائر (الهدوء)' : 'Vagal Calm Tone', val: 88, cls: 'meter-teal' },
+        { lbl: ar ? 'وضوح القشرة الجبهية' : 'Prefrontal Clarity', val: 84, cls: 'meter-gold' },
+        { lbl: ar ? 'تناغم نبض القلب' : 'Heart Coherence', val: 90, cls: 'meter-emerald' },
+      ];
       const showInst = state.evidenceFilter === 'all' || state.evidenceFilter === 'institutions';
       const showThink = state.evidenceFilter === 'all' || state.evidenceFilter === 'thinkers';
       return `
         <div class="stack-lg animate-fade-in">
           ${renderSessionHero(DATA, state, 1, d.title, d.sub)}
           <section class="card stack-md">
-            <div>
-              <h2 class="h2">${d.neuroTitle}</h2>
-              <p class="muted small" style="margin:4px 0 0;">${d.neuroSub}</p>
+            <div class="row-between" style="gap:10px;flex-wrap:wrap;">
+              <div>
+                <h2 class="h2">${d.neuroTitle}</h2>
+                <p class="muted small" style="margin:4px 0 0;">${d.neuroSub}</p>
+              </div>
+              <div class="row-wrap" style="gap:6px;">
+                <button type="button" data-action="setNeuroMode" data-arg="stress" class="btn ${isStress ? 'btn-rose' : 'btn-cream'}">
+                  🔴 ${ar ? 'قلق وسيطرة مفرطة' : 'Stress / Control'}
+                </button>
+                <button type="button" data-action="setNeuroMode" data-arg="faith" class="btn ${!isStress ? 'btn-emerald' : 'btn-cream'}">
+                  🟢 ${ar ? 'إيمان وخشوع وتوكل' : 'Faith & Calm'}
+                </button>
+              </div>
             </div>
             <div class="grid grid-12 items-stretch">
-              <div class="col-5 svg-stage" style="display:flex;align-items:center;justify-content:center;">
-                ${global.SvgDiagrams.renderNeuroSVG(state.activeNeuro)}
+              <div class="col-5 svg-stage stack-sm" style="display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                ${global.SvgDiagrams.renderNeuroSVG(state.activeNeuro, nMode, state.lang)}
               </div>
               <div class="col-7 stack-md">
+                <div class="subcard grid grid-2" style="gap:10px;">
+                  ${meters.map((m) => `
+                    <div class="stack-sm" style="gap:4px;">
+                      <div class="row-between small" style="font-weight:800;">
+                        <span>${m.lbl}</span>
+                        <span>${m.val}%</span>
+                      </div>
+                      <div class="bar-track"><div class="bar-fill ${m.cls}" style="width:${m.val}%;"></div></div>
+                    </div>
+                  `).join('')}
+                </div>
                 <div class="row-wrap">
                   ${d.neuroNodes.map((n, i) => `
                     <button type="button" data-action="setNeuro" data-arg="${i}"

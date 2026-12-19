@@ -448,12 +448,119 @@
             <div class="gold-card small" style="font-weight:800;">${d.lensClosing}</div>
           </section>
 
-          <!-- Network of Stations Causal Graph (PDF p. 88-89) -->
+          <!-- Network of Stations Causal Insight Engine -->
+          ${(() => {
+            const rootCounts = {};
+            (state.s8NetLinks || []).forEach((l) => {
+              rootCounts[l.from] = (rootCounts[l.from] || 0) + 1;
+            });
+            const rankedRoots = Object.keys(rootCounts)
+              .map((k) => ({ key: k, st: stations.find((s) => s.key === k), count: rootCounts[k] }))
+              .filter((x) => x.st)
+              .sort((a, b) => b.count - a.count);
+            const activeTop = rankedRoots[0] || null;
+            const totalLinks = (state.s8NetLinks || []).length || 1;
+            const rootGuides = ar ? {
+              taqwa: {
+                why: 'التقوى تضبط البوصلة اليومية وتنهي التشتت بين القول والفعل، فتخفف الصراع الداخلي وترفع السكينة.',
+                q: '«ما الاختيار الواحد الذي لو حسمته بمراقبة الله اليوم لهدأت بقية دوائر حياتك؟»',
+                habit: 'قبل أي قرار مهم لمدة 7 أيام: توقف 10 ثوانٍ واسأل «هل يرضي هذا الله ويريح ضميري؟»'
+              },
+              tawakkul: {
+                why: 'التوكل يفصل بين جهدك (في يدك) وبين النتيجة (بيد الله)، فيحرر الجهاز العصبي من عبء السيطرة المطلقة.',
+                q: '«أي جزء من هذا الأمر تبذل فيه وسعك فعلاً، وأي جزء حان وقت تفويضه لتدبير الله؟»',
+                habit: 'اكتب يومياً سطراً في «خانة سعيي» وسطرين في «خانة تدبير الله» قبل النوم.'
+              },
+              rida: {
+                why: 'الرضا يوقف المقاومة الداخلية لما حدث بالفعل، فيُعيد الطاقة المستنزفة للتركيز على السعي الهادئ.',
+                q: '«لو توقفت عن محاربة ما مضى ليوم واحد فقط، ما المساحة الجديدة التي ستظهر في قلبك؟»',
+                habit: 'كل مساء: دوّن نعمة واحدة وسط الظرف الصعب دون مقارنة بأحد.'
+              },
+              yaqin: {
+                why: 'اليقين هو الجذر الأعمق؛ حين تثق بوعد الله ولطفه الخفي يسهل الرضا، ويخفّ القلق، وتنضبط ردود الأفعال.',
+                q: '«ما الوعد الإلهي أو الدليل من حياتك السابقة الذي يذكّرك أن الله لم يتركك يوماً؟»',
+                habit: 'اقرأ آية طمأنينة واحدة ببطء يومياً ودوّن معناها في موقف تعيشه الآن.'
+              },
+              taslim: {
+                why: 'التسليم يخفف قبضة الخوف على المجهول؛ هو لا يعني الاستسلام العاجز بل تفويض الحكمة العليا مع استمرار السعي.',
+                q: '«ما الذي تخشى حدوثه لو خفّفت قبضة التحكم 20% وأسلمت الأمر لحكمة الله؟»',
+                habit: 'بعد صلاة العشاء: دعاء تسليم قصير «يا رب أدّيتُ وسعي والباقي في تدبيرك».'
+              },
+              mahabbah: {
+                why: 'محبة الله تحوّل الطاعة والتسليم من «واجب ثقيل» إلى «قرب وشوق»، فترتفع الطمأنينة وتذوب قسوة اللوم.',
+                q: '«كيف سيتغيّر شعورك تجاه هذا التحدي لو نظرت إليه من زاوية محبة الله لك لا التهديد؟»',
+                habit: 'خصص 5 دقائق يومياً لمناجاة الله بحب وشكر فقط دون أي طلبات.'
+              },
+              ubudiyyah: {
+                why: 'العبودية تعيد الإنسان لحجمه المطمئن وتُنهي وهم حمل الكون وحده؛ فتتوحّد الغاية والعمل في معنى واحد.',
+                q: '«كيف يصبح هذا الموقف اليومي نفسه عبادةً تقرّبك من الله بدلاً من أن يستنزفك؟»',
+                habit: 'جدّد النية بصوت هادئ في بداية عملك اليوم: «يا رب اجعل سعيي خالصاً ونافعاً».'
+              }
+            } : {
+              taqwa: {
+                why: 'Taqwa aligns daily choices with inner values, resolving self-conflict and restoring grounded integrity.',
+                q: '"Which single choice, honored mindfully before Allah today, would calm the rest of your week?"',
+                habit: 'Before key decisions for 7 days: pause 10 seconds and ask "Does this align with Allah and my conscience?"'
+              },
+              tawakkul: {
+                why: 'Tawakkul separates your effort (in your hands) from the outcome (in Allah\'s), lifting hyper-control anxiety.',
+                q: '"Which part is genuinely within your hands, and which part is ready to be entrusted to Allah?"',
+                habit: 'Each night write 1 line under "My Effort" and 2 lines under "Entrusted to Allah".'
+              },
+              rida: {
+                why: 'Rida stops draining inner resistance against what already occurred, freeing energy for calm action.',
+                q: '"If you stopped fighting what already happened for one day, what relief would appear?"',
+                habit: 'Each evening note 1 real mercy present inside a hard situation — zero comparison.'
+              },
+              yaqin: {
+                why: 'Yaqin is the deepest root: certainty in Allah\'s gentle wisdom softens fear and lifts Rida and Taslim together.',
+                q: '"What divine promise or past proof reminds you that Allah has never abandoned you?"',
+                habit: 'Slowly reflect on 1 verse of reassurance daily and link it to a real choice today.'
+              },
+              taslim: {
+                why: 'Taslim loosens the grip over the unknown — not passive apathy, but trusting Higher Wisdom alongside effort.',
+                q: '"What do you fear would happen if you loosened control by 20% and trusted Allah\'s wisdom?"',
+                habit: 'After Isha prayer: brief surrender Dua — "O Allah, I did my part; I entrust the rest to You."'
+              },
+              mahabbah: {
+                why: 'Love of Allah transforms surrender from heavy duty into warmth, softening harsh guilt and loneliness.',
+                q: '"How would this trial feel if you viewed it through Allah\'s love rather than fear?"',
+                habit: 'Spend 5 quiet minutes daily expressing gratitude and love in Dua with zero requests.'
+              },
+              ubudiyyah: {
+                why: 'Ubudiyyah frees you from pretending to carry the universe alone, uniting daily work with higher meaning.',
+                q: '"How can this everyday responsibility become worship that grounds you instead of draining you?"',
+                habit: 'Renew one quiet sentence of intention before beginning work each morning.'
+              }
+            };
+            const topGuide = activeTop ? rootGuides[activeTop.key] : rootGuides[state.s8NetWeak] || rootGuides.yaqin;
+            const netPresets = ar ? [
+              { id: 'control', lbl: 'قلق السيطرة', weak: 'tawakkul', links: [{ from: 'yaqin', to: 'tawakkul' }, { from: 'taslim', to: 'tawakkul' }, { from: 'yaqin', to: 'rida' }] },
+              { id: 'guilt', lbl: 'كمالية وذنب مستمر', weak: 'rida', links: [{ from: 'mahabbah', to: 'rida' }, { from: 'yaqin', to: 'mahabbah' }, { from: 'mahabbah', to: 'taslim' }] },
+              { id: 'dry', lbl: 'فتور وبعد روحي', weak: 'ubudiyyah', links: [{ from: 'taqwa', to: 'ubudiyyah' }, { from: 'mahabbah', to: 'ubudiyyah' }, { from: 'yaqin', to: 'taqwa' }] }
+            ] : [
+              { id: 'control', lbl: 'Control & Anxiety', weak: 'tawakkul', links: [{ from: 'yaqin', to: 'tawakkul' }, { from: 'taslim', to: 'tawakkul' }, { from: 'yaqin', to: 'rida' }] },
+              { id: 'guilt', lbl: 'Perfectionism & Guilt', weak: 'rida', links: [{ from: 'mahabbah', to: 'rida' }, { from: 'yaqin', to: 'mahabbah' }, { from: 'mahabbah', to: 'taslim' }] },
+              { id: 'dry', lbl: 'Spiritual Dryness', weak: 'ubudiyyah', links: [{ from: 'taqwa', to: 'ubudiyyah' }, { from: 'mahabbah', to: 'ubudiyyah' }, { from: 'yaqin', to: 'taqwa' }] }
+            ];
+            const incomingToWeak = (state.s8NetLinks || []).filter((l) => l.to === state.s8NetWeak);
+
+            return `
           <section class="card stack-md">
-            <div><h2 class="h2">${d.netTitle}</h2><p class="muted small" style="margin:4px 0 0;">${d.netSub}</p></div>
-            <div class="grid grid-12 items-center">
+            <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+              <div><h2 class="h2">${d.netTitle}</h2><p class="muted small" style="margin:4px 0 0;">${d.netSub}</p></div>
+              <div class="row-wrap" style="gap:6px;">
+                <span class="small muted" style="font-weight:800;">${ar ? 'أنماط جاهزة:' : 'Pattern Presets:'}</span>
+                ${netPresets.map((np) => `
+                  <button type="button" data-action="applyS8NetPreset" data-arg="${np.id}"
+                    class="btn ${state.s8NetPreset === np.id ? 'btn-dark' : 'btn-cream'}">${np.lbl}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="grid grid-12 items-start">
               <div class="col-6 svg-stage" style="display:flex;justify-content:center;">
-                ${global.SvgDiagrams.renderNetworkOfStationsSVG(stations, state.s8NetWeak, state.s8NetLinks, state.lang)}
+                ${global.SvgDiagrams.renderNetworkOfStationsSVG(stations, state.s8NetWeak, state.s8NetLinks, state.lang, rootCounts)}
               </div>
               <div class="col-6 stack-md">
                 <div class="subcard stack-sm">
@@ -466,27 +573,56 @@
                   </div>
                 </div>
                 <div class="subcard stack-sm">
-                  <div class="small" style="font-weight:800;">${ar ? `2. أي منزلة جذرية تغذي «${weakStation.name}»؟ (اضغط لربط سهم):` : `2. Which root station feeds "${weakStation.name}"? (toggle arrow):`}</div>
+                  <div class="small" style="font-weight:800;">${ar ? `2. أي منزلة جذرية تقوّي «${weakStation.name}»؟ (اضغط لربط/إزالة سهم):` : `2. Which root station strengthens "${weakStation.name}"? (toggle arrow):`}</div>
                   <div class="row-wrap">
                     ${stations.filter((s) => s.key !== state.s8NetWeak).map((s) => {
-                      const active = (state.s8NetLinks || []).some((l) => l.from === s.key && l.to === state.s8NetWeak);
+                      const active = incomingToWeak.some((l) => l.from === s.key);
+                      const lbl = ar ? `تقوية ${s.name} ترفع ${weakStation.name}` : `${s.name} → lifts ${weakStation.name}`;
                       return `
                         <button type="button" data-action="toggleNetLink" data-arg="${s.key}" data-arg2="${state.s8NetWeak}"
-                          class="btn ${active ? 'btn-gold' : ''}">${s.name} → ${weakStation.name}</button>
+                          class="btn ${active ? 'btn-gold' : ''}">${lbl}</button>
                       `;
                     }).join('')}
                   </div>
-                  ${topRoot ? `<div class="panel-emerald small" style="font-weight:800;">✦ ${ar ? `أعلى جذر مؤثر حالياً: ${topRoot.name}` : `Top High-Leverage Root: ${topRoot.name}`}</div>` : ''}
                 </div>
-                <div class="gold-card small stack-sm">
-                  ${d.netCoachQs.map((q) => `<div><strong>•</strong> ${q}</div>`).join('')}
+
+                <!-- Live Diagnostic Insight Engine -->
+                <div class="dark-card stack-sm">
+                  <div class="row-between">
+                    <strong class="text-gold-lt">✦ ${activeTop
+                      ? (ar ? `تحليل الجذر الأعلى تأثيراً: ${activeTop.st.name} (يغذّي ${activeTop.count} منازل)` : `Top Root Leverage: ${activeTop.st.name} (feeds ${activeTop.count} links)`)
+                      : (ar ? 'اختر رابطاً واحداً على الأقل لإظهار التحليل السببي' : 'Toggle a link above to reveal causal insights')}</strong>
+                    <button type="button" data-action="copyRawText" data-arg="${esc(topGuide.q)}" class="btn btn-dark" style="padding:4px 10px;">📋 ${ar ? 'نسخ السؤال' : 'Copy Q'}</button>
+                  </div>
+
+                  ${rankedRoots.length > 0 ? `
+                    <div class="stack-sm" style="gap:5px;">
+                      ${rankedRoots.slice(0, 4).map((r) => {
+                        const pct = Math.max(18, Math.round((r.count / totalLinks) * 100));
+                        return `
+                          <div class="net-leverage-row">
+                            <span class="small" style="min-width:92px;font-weight:700;">${r.st.name}</span>
+                            <div class="bar-track" style="flex:1;background:rgba(255,255,255,0.12);border-color:transparent;"><div class="bar-fill" style="width:${pct}%;"></div></div>
+                            <span class="small text-gold-lt" style="font-weight:800;">+${r.count}</span>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  ` : ''}
+
+                  <div class="small" style="color:rgba(255,255,255,0.92);"><strong>${ar ? 'لماذا يحدث هذا الارتباط؟' : 'Why this link works:'}</strong> ${topGuide.why}</div>
+                  <div class="gold-card small" style="color:var(--ink-main);font-weight:800;">💬 ${ar ? 'سؤال الجسر المقترح:' : 'Bridge Coaching Question:'} ${topGuide.q}</div>
+                  <div class="panel-emerald small" style="font-weight:700;">🌱 ${ar ? 'عادة 7 أيام مقترحة:' : 'Targeted 7-Day Micro-Habit:'} ${topGuide.habit}</div>
                 </div>
               </div>
             </div>
+
             <div class="grid grid-2">
               ${d.netCases.map((c) => `<div class="subcard small" style="font-weight:700;">📌 ${c}</div>`).join('')}
             </div>
           </section>
+            `;
+          })()}
         </div>
       `;
     }
@@ -516,44 +652,178 @@
               }).join('')}
             </div>
             <div class="subcard stack-sm">
-              <div class="h3">${ar ? 'محاور النقاش في مجموعات (5 محاور — ص 92):' : '5 Group Discussion Themes (p. 92):'}</div>
+              <div class="h3">${ar ? 'محاور النقاش في مجموعات (5 محاور):' : '5 Group Discussion Themes:'}</div>
               <div class="grid grid-2">${d.bookGroups.map((g) => `<div class="card small" style="padding:10px 12px;border-radius:10px;font-weight:700;">${g}</div>`).join('')}</div>
             </div>
           </section>
 
+          ${(() => {
+            const viewMode = state.s8LetViewMode === 'all' ? 'all' : 'guided';
+            const stepIdx = Math.max(0, Math.min(5, Number(state.s8LetStep || 0)));
+            const bef = Number(state.s8LetIntensityBefore || 7);
+            const aft = Number(state.s8LetIntensityAfter || 4);
+            const delta = bef - aft;
+            const liveIntensity = stepIdx >= 3 ? aft : bef;
+            const emoChips = ar ? ['خوف', 'قلق', 'حزن', 'غضب', 'ذنب', 'ضيق', 'توتر'] : ['Fear', 'Anxiety', 'Grief', 'Anger', 'Guilt', 'Tightness', 'Tension'];
+            const duaChips = ar ? [
+              '«يا رب، هذا الشعور في صدري وأنا أسلّمه لك الآن.»',
+              '«حسبي الله ونعم الوكيل، أدّيت وسعي والباقي عليك.»',
+              '«اللهم أنزل السكينة على قلبي وأرني الخير الخفي.»'
+            ] : [
+              '"O Allah, I feel this in my chest and I surrender it to You now."',
+              '"Allah is sufficient for me; I did my part and entrust the rest."',
+              '"O Allah, send tranquility into my heart and show me hidden good."'
+            ];
+            const summaryText = ar
+              ? `ملخص السماح بالرحيل: الشعور «${state.s8LetEmotion || 'غير محدد'}» في منطقة «${zoneObj.label}» • الشدة: ${bef}/10 ← ${aft}/10 (${delta > 0 ? 'أخف بـ ' + delta : (delta === 0 ? 'مستقر' : 'توضّح أكثر')}) • التسليم: ${state.s8LetSurrender || '-'} • الخطوة القادمة: ${state.s8LetNextStep || '-'}`
+              : `Letting Go Summary: Feeling "${state.s8LetEmotion || 'unnamed'}" in ${zoneObj.label} • Intensity: ${bef}/10 → ${aft}/10 (${delta > 0 ? delta + ' lighter' : (delta === 0 ? 'steady' : 'clearer')}) • Surrender: ${state.s8LetSurrender || '-'} • Next Step: ${state.s8LetNextStep || '-'}`;
+
+            return `
           <section class="card stack-md">
-            <div class="row-between">
-              <h2 class="h2">${ar ? 'بروتوكول السماح بالرحيل (6 خطوات) + خريطة الجسد' : '6-Step Letting Go Protocol + Somatic Body-Map'}</h2>
-              <div class="row-wrap">
-                <svg viewBox="0 0 70 70" width="58" height="58">
-                  <circle cx="35" cy="35" r="28" fill="none" stroke="#EAE4D8" stroke-width="5"/>
-                  <circle id="allow-ring" cx="35" cy="35" r="28" fill="none" stroke="#B38E44" stroke-width="5" stroke-dasharray="${ringDash}" stroke-dashoffset="${allowOffset}" transform="rotate(-90 35 35)" style="transition:stroke-dashoffset 0.5s linear;"/>
-                  <text id="allow-clock" x="35" y="40" text-anchor="middle" fill="#1E2C32" font-size="13" font-weight="800">${state.s8LetSec}s</text>
-                </svg>
-                <button type="button" data-action="startAllowTimer" data-arg="30" class="btn btn-gold">${ar ? 'سماح 30ث' : 'Allow 30s'}</button>
-                <button type="button" data-action="startAllowTimer" data-arg="60" class="btn btn-dark">${ar ? 'سماح 60ث' : 'Allow 60s'}</button>
+            <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+              <div>
+                <h2 class="h2">${ar ? 'بروتوكول السماح بالرحيل (6 خطوات) + خريطة الجسد' : '6-Step Letting Go Protocol + Somatic Body-Map'}</h2>
+                <p class="muted small" style="margin:2px 0 0;">${ar ? 'رحلة هادئة متدرجة من ملاحظة الشعور في الجسد إلى التسليم والخطوة العملية.' : 'A calm guided flow from noticing sensation in the body to surrender and one small step.'}</p>
+              </div>
+              <div class="row-wrap" style="gap:6px;">
+                <button type="button" data-action="setS8LetViewMode" data-arg="guided" class="btn ${viewMode === 'guided' ? 'btn-dark' : 'btn-cream'}">✨ ${ar ? 'رحلة موجهة' : 'Guided Flow'}</button>
+                <button type="button" data-action="setS8LetViewMode" data-arg="all" class="btn ${viewMode === 'all' ? 'btn-dark' : 'btn-cream'}">▦ ${ar ? 'عرض الـ 6 معاً' : 'All 6 Steps'}</button>
               </div>
             </div>
 
-            <div class="grid grid-12 items-center">
+            <div class="grid grid-12 items-start">
               <div class="col-5 svg-stage stack-sm" style="align-items:center;text-align:center;">
-                ${global.SvgDiagrams.renderSomaticBodySVG(state.s8BodyZone, state.lang)}
+                ${global.SvgDiagrams.renderSomaticBodySVG(state.s8BodyZone, state.lang, liveIntensity)}
+                <div class="row-wrap" style="justify-content:center;gap:5px;">
+                  ${d.bodyZones.map((bz) => `
+                    <button type="button" data-action="setBodyZone" data-arg="${bz.id}"
+                      class="btn ${state.s8BodyZone === bz.id ? 'btn-gold' : 'btn-dark'}" style="padding:4px 9px;font-size:11px;">${bz.label}</button>
+                  `).join('')}
+                </div>
                 <div class="gold-card small" style="color:var(--ink-main);width:100%;">
                   <strong>${zoneObj.label}:</strong> ${zoneObj.hint}
                 </div>
               </div>
-              <div class="col-7 grid grid-2">
-                ${d.letSteps.map((s, i) => `
-                  <button type="button" data-action="setS8LetStep" data-arg="${i}"
-                    class="btn ${state.s8LetStep === i ? 'btn-dark' : 'btn-cream'}"
-                    style="flex-direction:column;align-items:flex-start;text-align:start;padding:14px;height:100%;">
-                    <span class="small text-gold-lt" style="font-weight:800;">${s.t}</span>
-                    <span class="small" style="font-weight:600;margin-top:4px;">${s.q}</span>
-                  </button>
-                `).join('')}
+
+              <div class="col-7 stack-md">
+                ${viewMode === 'guided' ? `
+                  <div class="let-stepper">
+                    ${d.letSteps.map((s, i) => `
+                      <button type="button" data-action="setS8LetStep" data-arg="${i}"
+                        class="let-step-pill ${stepIdx === i ? 'active' : (i < stepIdx ? 'done' : '')}">
+                        <span>${i + 1}</span>
+                      </button>
+                    `).join('')}
+                  </div>
+
+                  <div class="subcard stack-md animate-fade-in">
+                    <div>
+                      <span class="badge badge-gold">${ar ? `خطوة ${stepIdx + 1} من 6` : `Step ${stepIdx + 1} of 6`}</span>
+                      <h3 class="h2" style="margin-top:8px;">${d.letSteps[stepIdx].t}</h3>
+                      <p class="small muted" style="margin:6px 0 0;font-weight:700;font-size:13.5px;">${d.letSteps[stepIdx].q}</p>
+                    </div>
+
+                    ${stepIdx === 0 ? `
+                      <div class="card stack-sm" style="padding:14px;">
+                        <div class="row-between small" style="font-weight:800;">
+                          <span>${ar ? 'شدة الإحساس في البداية:' : 'Starting Tension Intensity:'}</span>
+                          <span class="${bef >= 7 ? 'badge badge-rose' : (bef >= 4 ? 'badge badge-gold' : 'badge badge-emerald')}">${bef} / 10</span>
+                        </div>
+                        <input type="range" min="1" max="10" value="${bef}" data-input-action="setS8LetBefore" />
+                        <div class="small muted">${ar ? 'اضغط على موضع الشعور في خريطة الجسد بجانب الشاشة.' : 'Click the sensation hotspot on the Somatic Body Map beside this panel.'}</div>
+                      </div>
+                    ` : ''}
+
+                    ${stepIdx === 1 ? `
+                      <div class="stack-sm">
+                        <div class="row-wrap" style="gap:6px;">
+                          ${emoChips.map((em) => `
+                            <button type="button" data-action="setS8LetEmotionChip" data-arg="${em}"
+                              class="btn ${state.s8LetEmotion === em ? 'btn-dark' : 'btn-cream'}">${em}</button>
+                          `).join('')}
+                        </div>
+                        <input class="input" type="text" value="${esc(state.s8LetEmotion || '')}" data-input-action="setS8LetField" data-arg="s8LetEmotion" placeholder="${ar ? 'أو اكتب كلمة العميل الدقيقة للشعور...' : 'Or type the client\'s exact emotion word...'}" />
+                      </div>
+                    ` : ''}
+
+                    ${stepIdx === 2 ? `
+                      <div class="dark-card stack-sm" style="align-items:center;text-align:center;">
+                        <svg viewBox="0 0 110 110" width="110" height="110">
+                          <circle cx="55" cy="55" r="44" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="7"/>
+                          <circle id="allow-ring" cx="55" cy="55" r="44" fill="none" stroke="#E5C985" stroke-width="7" stroke-dasharray="276" stroke-dashoffset="${Math.round(276 - (276 * (state.s8LetDuration - state.s8LetSec) / state.s8LetDuration))}" transform="rotate(-90 55 55)" style="transition:stroke-dashoffset 0.5s linear;"/>
+                          <text id="allow-clock" x="55" y="61" text-anchor="middle" fill="#FFFFFF" font-size="22" font-weight="800">${state.s8LetSec}s</text>
+                        </svg>
+                        <div class="small text-gold-lt" style="font-weight:700;">${ar ? `تنفس ببطء… دع الشعور «${esc(state.s8LetEmotion || 'الحالي')}» يمر دون مقاومة.` : `Breathe slowly… allow "${esc(state.s8LetEmotion || 'this feeling')}" to pass without fighting it.`}</div>
+                        <div class="row-wrap" style="justify-content:center;gap:8px;">
+                          <button type="button" data-action="startAllowTimer" data-arg="30" class="btn btn-gold">${ar ? 'سماح 30 ثانية' : 'Allow 30s'}</button>
+                          <button type="button" data-action="startAllowTimer" data-arg="60" class="btn btn-emerald">${ar ? 'سماح 60 ثانية' : 'Allow 60s'}</button>
+                        </div>
+                      </div>
+                    ` : ''}
+
+                    ${stepIdx === 3 ? `
+                      <div class="stack-sm">
+                        <div class="card stack-sm" style="padding:14px;">
+                          <div class="row-between small" style="font-weight:800;">
+                            <span>${ar ? 'شدة الإحساس الآن (بعد السماح):' : 'Intensity Now (After Allowing):'}</span>
+                            <span class="${aft >= 7 ? 'badge badge-rose' : (aft >= 4 ? 'badge badge-gold' : 'badge badge-emerald')}">${aft} / 10</span>
+                          </div>
+                          <input type="range" min="1" max="10" value="${aft}" data-input-action="setS8LetAfter" />
+                        </div>
+                        <div class="${delta > 0 ? 'panel-emerald' : 'panel-amber'} row-between small" style="font-weight:800;">
+                          <span>${ar ? `التحوّل: ${bef}/10 ← ${aft}/10` : `Shift: ${bef}/10 → ${aft}/10`}</span>
+                          <span>${delta > 0 ? (ar ? `أخف بمقدار −${delta}` : `−${delta} lighter`) : (delta === 0 ? (ar ? 'مستقر — يحتاج دقيقة إضافية' : 'Steady — allow 1 more round') : (ar ? 'ظهر شعور أعمق يحتاج ملاحظة' : 'Deeper layer surfaced'))}</span>
+                        </div>
+                      </div>
+                    ` : ''}
+
+                    ${stepIdx === 4 ? `
+                      <div class="stack-sm">
+                        <div class="stack-sm" style="gap:6px;">
+                          ${duaChips.map((dc) => `
+                            <button type="button" data-action="setS8LetSurrenderChip" data-arg="${esc(dc)}"
+                              class="btn ${state.s8LetSurrender === dc ? 'btn-gold' : 'btn-cream'}" style="justify-content:flex-start;text-align:start;">${dc}</button>
+                          `).join('')}
+                        </div>
+                        <textarea class="textarea" data-input-action="setS8LetField" data-arg="s8LetSurrender" placeholder="${ar ? 'اكتب جملة التسليم أو الدعاء الخاص بك...' : 'Write your personal sentence or Dua of surrender...'}">${esc(state.s8LetSurrender || '')}</textarea>
+                      </div>
+                    ` : ''}
+
+                    ${stepIdx === 5 ? `
+                      <div class="stack-sm">
+                        <input class="input" type="text" value="${esc(state.s8LetNextStep || '')}" data-input-action="setS8LetField" data-arg="s8LetNextStep" placeholder="${ar ? 'أصغر خطوة هادئة تخطوها اليوم...' : 'One calm, tiny next step today...'}" />
+                        <div class="gold-card small stack-sm">
+                          <div class="row-between">
+                            <strong>${ar ? 'ملخص جلسة السماح بالرحيل:' : 'Letting Go Session Summary:'}</strong>
+                            <button type="button" data-action="copyRawText" data-arg="${esc(summaryText)}" class="btn btn-dark" style="padding:4px 10px;">📋 ${ar ? 'نسخ الملخص' : 'Copy'}</button>
+                          </div>
+                          <div>${esc(summaryText)}</div>
+                        </div>
+                      </div>
+                    ` : ''}
+
+                    <div class="row-between" style="padding-top:8px;border-top:1px solid var(--card-border);">
+                      <button type="button" data-action="setS8LetStep" data-arg="${stepIdx - 1}" ${stepIdx <= 0 ? 'disabled' : ''} class="btn">${ar ? '→ الخطوة السابقة' : '← Previous'}</button>
+                      <button type="button" data-action="setS8LetStep" data-arg="${stepIdx + 1}" ${stepIdx >= 5 ? 'disabled' : ''} class="btn btn-dark">${ar ? 'الخطوة التالية ←' : 'Next Step →'}</button>
+                    </div>
+                  </div>
+                ` : `
+                  <div class="grid grid-2">
+                    ${d.letSteps.map((s, i) => `
+                      <button type="button" data-action="setS8LetStepJump" data-arg="${i}"
+                        class="btn ${stepIdx === i ? 'btn-dark' : 'btn-cream'}"
+                        style="flex-direction:column;align-items:flex-start;text-align:start;padding:14px;height:100%;">
+                        <span class="small text-gold-lt" style="font-weight:800;">${s.t}</span>
+                        <span class="small" style="font-weight:600;margin-top:4px;">${s.q}</span>
+                      </button>
+                    `).join('')}
+                  </div>
+                `}
               </div>
             </div>
           </section>
+            `;
+          })()}
 
           <section class="card stack-md">
             <div class="row-between">
@@ -589,7 +859,7 @@
                 <p class="muted small" style="margin:4px 0 0;">${ar ? 'اضغط لتحديد «مكانك الحالي» ومخطط «الخطوة الشجاعة القادمة»:' : 'Click any level to inspect current state and supporting stations:'}</p>
               </div>
               <button type="button" data-action="toggleS8Numbers" class="btn btn-cream no-print">
-                ${noNumbers ? (ar ? 'إظهار الأرقام والمنازل (وضع الكوتش)' : 'Show Numbers (Coach View)') : (ar ? 'إخفاء الأرقام للعميل (ص 97)' : 'Hide Numbers for Client (p. 97)')}
+                ${noNumbers ? (ar ? 'إظهار الأرقام والمنازل (وضع الكوتش)' : 'Show Numbers (Coach View)') : (ar ? 'إخفاء الأرقام للعميل' : 'Hide Numbers for Client')}
               </button>
             </div>
             <div class="gold-card small coach-only" style="font-weight:700;">${d.tool1Guide}</div>
@@ -635,7 +905,7 @@
 
           <!-- Full 7-Row Apathy vs. Surrender Table (PDF p. 105) -->
           <section class="card stack-md">
-            <h2 class="h2">${ar ? 'إيه الفرق بين اللامبالاة والتسليم؟ (7 أبعاد — ص 105)' : 'Apathy vs. Surrender (7-Row Comparison — p. 105)'}</h2>
+            <h2 class="h2">${ar ? 'إيه الفرق بين اللامبالاة والتسليم؟ (7 أبعاد)' : 'Apathy vs. Surrender (7-Row Comparison)'}</h2>
             <div class="table-wrap">
               <table class="data-table">
                 <thead>
@@ -655,7 +925,7 @@
           <!-- Persistent Guilt-to-Tawbah Studio (PDF p. 106-107) -->
           <section class="card stack-md">
             <div class="row-between">
-              <h2 class="h2">${ar ? 'الشعور بالذنب بطريقة مستمرة ومبالغ فيها (ص 106–107)' : 'Persistent Guilt-to-Tawbah Reframe Studio (p. 106–107)'}</h2>
+              <h2 class="h2">${ar ? 'الشعور بالذنب بطريقة مستمرة ومبالغ فيها' : 'Persistent Guilt-to-Tawbah Reframe Studio'}</h2>
               <button type="button" data-action="copyList" data-arg="s8GuiltQs" class="btn">📋 ${ar ? 'نسخ الأسئلة' : 'Copy Questions'}</button>
             </div>
             <div class="grid grid-2">
@@ -684,7 +954,7 @@
       <div class="stack-lg animate-fade-in">
         ${hero(DATA, state, 8, d.heroTitle, d.heroSub)}
         <section class="card stack-md">
-          <h2 class="h2">${ar ? 'Tool #2: تمرين الوعي بالنمط العاطفي (5 أسئلة لكل نمط — ص 108–111)' : 'Tool #2: Emotional Pattern Awareness (All Questions — p. 108–111)'}</h2>
+          <h2 class="h2">${ar ? 'Tool #2: تمرين الوعي بالنمط العاطفي (5 أسئلة لكل نمط)' : 'Tool #2: Emotional Pattern Awareness (All Questions)'}</h2>
           <div class="grid grid-4">
             ${d.patterns.map((p, i) => `
               <button type="button" data-action="setS8Pattern" data-arg="${i}"
@@ -723,7 +993,7 @@
         <!-- Full 49-Question Emotion Bank (PDF p. 103-104, 113-114) -->
         <section class="card stack-md">
           <div class="row-between">
-            <h2 class="h2">${ar ? 'بنك الأسئلة الشامل للمشاعر (49 سؤالاً مصنّفاً — ص 103، 104، 113، 114)' : 'Complete 49-Question Emotion Coaching Bank'}</h2>
+            <h2 class="h2">${ar ? 'بنك الأسئلة الشامل للمشاعر (49 سؤالاً مصنّفاً)' : 'Complete 49-Question Emotion Coaching Bank'}</h2>
             <span class="badge badge-dark">49</span>
           </div>
           <div class="row-wrap">

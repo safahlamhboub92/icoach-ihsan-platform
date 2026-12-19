@@ -296,68 +296,210 @@
     return { key: spokes[idx].key, val: val };
   }
 
-  // Session 1 Module 5 Neurobiology SVG
-  function renderNeuroSVG(activeIdx) {
+  // Session 1 Module 5: High-Craft Anatomical Neurobiology of Faith Map (Stress vs. Faith Mode)
+  function renderNeuroSVG(activeIdx, mode, lang) {
+    const isStress = mode === 'stress';
+    const ar = lang === 'ar';
+    const accent = isStress ? '#EF4444' : '#E5C985';
+    const heartMain = isStress ? '#7F1D1D' : '#1E4E4B';
+    const heartStroke = isStress ? '#FCA5A5' : '#E5C985';
+    const vagusBase = isStress ? '#F87171' : '#56A39B';
+    const callouts = ar
+      ? ['الجهاز اللوزي (Amygdala)', 'العصب الحائر (Vagus Nerve)', 'القشرة الجبهية (PFC)', 'مسار المرونة (Resilience)', 'تناغم القلب (Heart Coherence)']
+      : ['Amygdala (Threat Core)', 'Vagus Nerve Trunk', 'Prefrontal Cortex (PFC)', 'Resilience Circuit', 'Heart Coherence'];
+    const nodeCoords = [
+      { i: 0, x: 150, y: 112 },
+      { i: 1, x: 148, y: 196 },
+      { i: 2, x: 186, y: 84 },
+      { i: 3, x: 116, y: 102 },
+      { i: 4, x: 158, y: 304 },
+    ];
+    const activeCallout = callouts[activeIdx] || callouts[0];
+    const badgeColor = isStress ? '#450A0A' : '#132A2E';
+    const badgeBorder = isStress ? '#F87171' : '#E5C985';
+
     return `
-      <svg viewBox="0 0 300 380" width="100%" style="max-width:300px;height:auto;" xmlns="http://www.w3.org/2000/svg" aria-label="Anatomical Neurobiology of Faith Map">
+      <svg viewBox="0 0 320 404" width="100%" style="max-width:340px;height:auto;" xmlns="http://www.w3.org/2000/svg" aria-label="Anatomical Neurobiology of Faith Map">
         <defs>
-          <pattern id="neuroGrid" width="20" height="20" patternUnits="userSpaceOnUse">
-            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#4B6B73" stroke-opacity="0.14" stroke-width="0.7"/>
+          <pattern id="neuroGrid2" width="22" height="22" patternUnits="userSpaceOnUse">
+            <path d="M 22 0 L 0 0 0 22" fill="none" stroke="#648891" stroke-opacity="0.11" stroke-width="0.7"/>
           </pattern>
-          <radialGradient id="heartAura" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#E5C985" stop-opacity="0.55"/>
-            <stop offset="55%" stop-color="#B38E44" stop-opacity="0.18"/>
-            <stop offset="100%" stop-color="#B38E44" stop-opacity="0"/>
+          <radialGradient id="heartAura2" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="${isStress ? '#EF4444' : '#E5C985'}" stop-opacity="${isStress ? '0.42' : '0.52'}"/>
+            <stop offset="60%" stop-color="${isStress ? '#991B1B' : '#2D7E79'}" stop-opacity="0.16"/>
+            <stop offset="100%" stop-color="#0F1F24" stop-opacity="0"/>
           </radialGradient>
-          <radialGradient id="brainGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#56A39B" stop-opacity="0.32"/>
-            <stop offset="100%" stop-color="#56A39B" stop-opacity="0"/>
+          <radialGradient id="brainGlow2" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="${isStress ? '#F87171' : '#56A39B'}" stop-opacity="0.34"/>
+            <stop offset="100%" stop-color="#0F1F24" stop-opacity="0"/>
           </radialGradient>
+          <linearGradient id="bodyGrad2" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#1E333B"/>
+            <stop offset="100%" stop-color="#111E23"/>
+          </linearGradient>
         </defs>
-        <rect x="0" y="0" width="300" height="380" fill="url(#neuroGrid)" rx="16"/>
-        <circle cx="150" cy="108" r="88" fill="none" stroke="#648891" stroke-opacity="0.16" stroke-dasharray="3 5"/>
-        <circle cx="155" cy="282" r="64" fill="none" stroke="#B38E44" stroke-opacity="0.18" stroke-dasharray="2 4"/>
-        <circle cx="148" cy="102" r="56" fill="url(#brainGlow)"/>
-        <circle cx="155" cy="282" r="52" fill="url(#heartAura)"/>
-        <path d="M142 30 C104 30, 82 56, 82 96 C82 122, 92 142, 102 158 L100 198 C72 208, 48 228, 38 268 L34 366 L262 366 L256 266 C248 232, 224 214, 194 202 L192 178 C198 175, 204 170, 206 163 C208 156, 204 152, 210 148 C214 145, 212 140, 208 138 C215 135, 218 131, 212 126 L221 118 C224 115, 222 110, 217 107 L207 95 C208 62, 184 30, 142 30 Z"
-          fill="#1D2D34" stroke="#648891" stroke-width="1.6" stroke-linejoin="round"/>
-        <path d="M98 224 Q148 238 196 224" fill="none" stroke="#648891" stroke-opacity="0.45" stroke-width="1.2"/>
-        <path d="M84 268 Q148 258 214 268" fill="none" stroke="#4B6B73" stroke-opacity="0.3" stroke-width="1"/>
-        <path d="M146 48 C116 48, 98 66, 98 92 C98 112, 110 124, 126 126 C132 134, 144 138, 152 134 C166 134, 178 124, 184 112 C194 106, 196 90, 190 76 C184 58, 168 48, 146 48 Z"
-          fill="#162227" stroke="#648891" stroke-width="1.5"/>
-        <path d="M116 74 C126 66, 142 68, 150 78 C158 68, 174 72, 180 84" fill="none" stroke="#56A39B" stroke-opacity="0.45" stroke-width="1.1"/>
-        <path d="M108 94 C120 88, 134 94, 144 102 C154 94, 168 96, 178 104" fill="none" stroke="#56A39B" stroke-opacity="0.45" stroke-width="1.1"/>
-        <path d="M136 126 C134 146, 132 172, 132 212" fill="none" stroke="#648891" stroke-opacity="0.55" stroke-width="4" stroke-linecap="round"/>
-        <path d="M174 78 C166 112, 162 170, 158 258" fill="none" stroke="${activeIdx === 2 ? '#E5C985' : '#4B6B73'}" stroke-width="${activeIdx === 2 ? '2.8' : '1.2'}" class="${activeIdx === 2 ? 'pathway-active' : ''}"/>
-        <path d="M148 98 C152 138, 154 190, 155 262" fill="none" stroke="${activeIdx === 0 ? '#E5C985' : '#4B6B73'}" stroke-width="${activeIdx === 0 ? '2.8' : '1.2'}" class="${activeIdx === 0 ? 'pathway-active' : ''}"/>
-        <path d="M116 96 C112 146, 118 214, 144 268" fill="none" stroke="${activeIdx === 3 ? '#E5C985' : '#4B6B73'}" stroke-width="${activeIdx === 3 ? '2.8' : '1.2'}" class="${activeIdx === 3 ? 'pathway-active' : ''}"/>
-        <path d="M138 134 C144 176, 148 218, 152 268" fill="none" stroke="${activeIdx === 1 ? '#E5C985' : '#56A39B'}" stroke-width="${activeIdx === 1 ? '3.2' : '1.6'}" class="${activeIdx === 1 ? 'pathway-active' : ''}"/>
-        <g transform="translate(154, 282)">
-          <path d="M-4 -24 C-4 -36, 10 -36, 12 -22 M-10 -20 L-10 -30 M4 -24 L6 -33" fill="none" stroke="#B38E44" stroke-opacity="0.7" stroke-width="2.2" stroke-linecap="round"/>
-          <path d="M-14 -16 C-22 -4, -18 16, -2 28 C12 24, 22 10, 18 -6 C16 -16, 8 -22, -2 -20 C-8 -20, -12 -18, -14 -16 Z"
-            fill="${activeIdx === 4 ? '#B38E44' : '#244A4D'}" stroke="#E5C985" stroke-width="1.6"/>
-          <circle cx="0" cy="4" r="14" fill="none" stroke="#E5C985" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="2 3"/>
+
+        <rect x="0" y="0" width="320" height="404" fill="#0F1C21" rx="18"/>
+        <rect x="0" y="0" width="320" height="404" fill="url(#neuroGrid2)" rx="18"/>
+
+        <!-- Status Pill -->
+        <rect x="78" y="10" width="164" height="24" rx="12" fill="${badgeColor}" stroke="${badgeBorder}" stroke-width="1.2"/>
+        <text x="160" y="26" text-anchor="middle" fill="${isStress ? '#FECACA' : '#E5C985'}" font-size="9.5" font-weight="800">
+          ${isStress ? (ar ? '● وضع القلق والسيطرة المفرطة' : '● Hyper-Control / Stress') : (ar ? '● وضع الإيمان والسكينة والخشوع' : '● Faith, Tawakkul & Calm')}
+        </text>
+
+        <!-- Resonance Rings -->
+        <circle cx="158" cy="304" r="68" fill="url(#heartAura2)" class="${isStress ? 'stress-pulse-slow' : 'calm-pulse-slow'}"/>
+        <circle cx="158" cy="304" r="46" fill="none" stroke="${accent}" stroke-opacity="0.28" stroke-dasharray="4 5" stroke-width="1.2"/>
+        <circle cx="158" cy="304" r="60" fill="none" stroke="${vagusBase}" stroke-opacity="0.2" stroke-dasharray="2 6" stroke-width="1"/>
+        <circle cx="154" cy="108" r="66" fill="url(#brainGlow2)"/>
+
+        <!-- Refined Head & Torso Profile -->
+        <path d="M148 44 C106 44, 84 72, 84 114 C84 140, 96 162, 108 178 L106 218 C72 228, 46 252, 34 298 L30 374 L286 374 L282 296 C272 252, 246 230, 208 218 L206 192 C214 188, 220 182, 221 174 C222 167, 217 163, 224 158 C229 154, 226 148, 221 146 C230 142, 232 137, 225 131 L234 122 C238 117, 234 112, 228 109 L218 96 C216 64, 192 44, 148 44 Z"
+          fill="url(#bodyGrad2)" stroke="#6E959E" stroke-width="1.6" stroke-linejoin="round"/>
+
+        <!-- Subtle Ribcage / Clavicle Arcs -->
+        <path d="M98 242 Q158 258 218 242" fill="none" stroke="#6E959E" stroke-opacity="0.32" stroke-width="1.2"/>
+        <path d="M84 282 Q158 270 232 282" fill="none" stroke="#6E959E" stroke-opacity="0.2" stroke-width="1"/>
+        <path d="M90 326 Q158 318 226 326" fill="none" stroke="#6E959E" stroke-opacity="0.16" stroke-width="1"/>
+
+        <!-- Layered Brain Silhouette + Cortical Folds -->
+        <path d="M154 58 C122 58, 102 78, 102 106 C102 126, 114 140, 132 142 C138 152, 152 156, 162 150 C178 150, 194 140, 200 124 C208 114, 210 96, 202 82 C194 66, 176 58, 154 58 Z"
+          fill="#132227" stroke="#6E959E" stroke-width="1.5"/>
+        <!-- Prefrontal Cortex Highlight -->
+        <path d="M170 64 C190 66, 204 82, 204 102 C204 114, 196 126, 184 128 C172 114, 168 88, 170 64 Z"
+          fill="${activeIdx === 2 ? 'rgba(229,201,133,0.34)' : (isStress ? 'rgba(100,116,139,0.16)' : 'rgba(86,163,155,0.22)')}" stroke="${activeIdx === 2 ? '#E5C985' : '#56A39B'}" stroke-opacity="0.65" stroke-width="1.1"/>
+        <!-- Amygdala / Limbic Core Highlight -->
+        <ellipse cx="150" cy="112" rx="18" ry="14"
+          fill="${isStress ? 'rgba(239,68,68,0.42)' : (activeIdx === 0 ? 'rgba(229,201,133,0.38)' : 'rgba(86,163,155,0.2)')}"
+          stroke="${isStress ? '#F87171' : '#E5C985'}" stroke-opacity="0.8" stroke-width="1.2"/>
+        <!-- Cortical Gyri Curves -->
+        <path d="M118 88 C130 78, 146 80, 156 90 C166 80, 182 82, 190 94" fill="none" stroke="${vagusBase}" stroke-opacity="0.45" stroke-width="1.1"/>
+        <path d="M112 108 C126 102, 140 108, 152 118 C164 110, 178 110, 190 118" fill="none" stroke="${vagusBase}" stroke-opacity="0.4" stroke-width="1.1"/>
+
+        <!-- Brainstem & Sculpted Vagus Nerve Trunk -->
+        <path d="M144 142 C142 164, 140 192, 140 232" fill="none" stroke="#6E959E" stroke-opacity="0.45" stroke-width="5" stroke-linecap="round"/>
+        <path d="M148 142 C154 176, 146 218, 156 286" fill="none" stroke="${activeIdx === 1 ? accent : vagusBase}" stroke-width="${activeIdx === 1 ? '3.5' : '2'}" stroke-dasharray="6 4" class="neural-flow"/>
+        <path d="M138 146 C126 184, 128 228, 146 288" fill="none" stroke="${activeIdx === 3 ? accent : '#4B6B73'}" stroke-width="${activeIdx === 3 ? '2.8' : '1.2'}" stroke-dasharray="5 5" class="${activeIdx === 3 ? 'neural-flow' : ''}"/>
+        <path d="M186 86 C178 128, 172 192, 166 284" fill="none" stroke="${activeIdx === 2 ? accent : '#4B6B73'}" stroke-width="${activeIdx === 2 ? '3' : '1.3'}" stroke-dasharray="5 4" class="${activeIdx === 2 ? 'neural-flow' : ''}"/>
+        <path d="M150 112 C156 156, 158 214, 158 286" fill="none" stroke="${activeIdx === 0 ? accent : (isStress ? '#F87171' : '#4B6B73')}" stroke-width="${activeIdx === 0 ? '3' : '1.4'}" stroke-dasharray="5 4" class="${activeIdx === 0 || isStress ? 'neural-flow' : ''}"/>
+
+        <!-- Sculpted Heart -->
+        <g transform="translate(158, 302)">
+          <path d="M-4 -26 C-4 -39, 12 -39, 14 -24 M-11 -22 L-11 -33 M4 -26 L7 -36" fill="none" stroke="${heartStroke}" stroke-opacity="0.72" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M-16 -17 C-25 -3, -20 19, -2 32 C14 27, 25 11, 20 -7 C18 -18, 9 -25, -2 -22 C-9 -22, -13 -20, -16 -17 Z"
+            fill="${heartMain}" stroke="${heartStroke}" stroke-width="2"/>
+          <path d="M-10 -8 Q-2 -14, 8 -4 Q2 10, -2 18 Q-8 8, -10 -8 Z" fill="${accent}" fill-opacity="0.18"/>
+          <circle cx="0" cy="3" r="14" fill="none" stroke="${heartStroke}" stroke-opacity="0.5" stroke-width="1" stroke-dasharray="2 3"/>
         </g>
-        <g data-action="setNeuro" data-arg="2" style="cursor:pointer;">
-          <circle cx="174" cy="78" r="11" fill="${activeIdx === 2 ? '#B38E44' : '#162227'}" stroke="#E5C985" stroke-width="2" class="${activeIdx === 2 ? 'neuro-node-active' : ''}"/>
-          <text x="174" y="82" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="800">3</text>
-        </g>
-        <g data-action="setNeuro" data-arg="0" style="cursor:pointer;">
-          <circle cx="148" cy="98" r="11" fill="${activeIdx === 0 ? '#B38E44' : '#162227'}" stroke="#E5C985" stroke-width="2" class="${activeIdx === 0 ? 'neuro-node-active' : ''}"/>
-          <text x="148" y="102" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="800">1</text>
-        </g>
-        <g data-action="setNeuro" data-arg="3" style="cursor:pointer;">
-          <circle cx="116" cy="96" r="11" fill="${activeIdx === 3 ? '#B38E44' : '#162227'}" stroke="#E5C985" stroke-width="2" class="${activeIdx === 3 ? 'neuro-node-active' : ''}"/>
-          <text x="116" y="100" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="800">4</text>
-        </g>
-        <g data-action="setNeuro" data-arg="1" style="cursor:pointer;">
-          <circle cx="144" cy="186" r="11" fill="${activeIdx === 1 ? '#B38E44' : '#162227'}" stroke="#E5C985" stroke-width="2" class="${activeIdx === 1 ? 'neuro-node-active' : ''}"/>
-          <text x="144" y="190" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="800">2</text>
-        </g>
-        <g data-action="setNeuro" data-arg="4" style="cursor:pointer;">
-          <circle cx="154" cy="286" r="11.5" fill="${activeIdx === 4 ? '#B38E44' : '#162227'}" stroke="#E5C985" stroke-width="2" class="${activeIdx === 4 ? 'neuro-node-active' : ''}"/>
-          <text x="154" y="290" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="800">5</text>
-        </g>
+
+        <!-- Interactive Neural Hotspots -->
+        ${nodeCoords.map((nc) => {
+          const isAct = activeIdx === nc.i;
+          return `
+            <g data-action="setNeuro" data-arg="${nc.i}" style="cursor:pointer;">
+              ${isAct ? `<circle cx="${nc.x}" cy="${nc.y}" r="18" fill="none" stroke="${accent}" stroke-width="1.6" stroke-opacity="0.65" class="neuro-ring-ping"/>` : ''}
+              <circle cx="${nc.x}" cy="${nc.y}" r="${isAct ? 12.5 : 10.5}" fill="${isAct ? (isStress ? '#DC2626' : '#B38E44') : '#15252B'}" stroke="${isAct ? '#FFFFFF' : '#E5C985'}" stroke-width="${isAct ? 2.2 : 1.5}"/>
+              <text x="${nc.x}" y="${nc.y + 4}" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="800">${nc.i + 1}</text>
+            </g>
+          `;
+        }).join('')}
+
+        <!-- Active Anatomical Callout Footer -->
+        <rect x="28" y="366" width="264" height="28" rx="10" fill="${badgeColor}" stroke="${badgeBorder}" stroke-opacity="0.7" stroke-width="1.2"/>
+        <text x="160" y="384" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="800">
+          ${activeIdx + 1}. ${activeCallout}
+        </text>
+      </svg>
+    `;
+  }
+
+  // Session 3 Module 3: Dynamic Architectural Canyon & Suspension Bridge (Inner vs. Outer Self)
+  function renderInnerOuterBridgeSVG(gapLevel, anchorsMap, lang) {
+    const ar = lang === 'ar';
+    const anchors = anchorsMap || {};
+    const anchorCount = [0, 1, 2].filter((k) => Boolean(anchors[String(k)])).length;
+    // Gap narrows visually with lower slider AND each active Taqwa bridge anchor
+    const effectiveGap = Math.max(1, Math.min(10, Number(gapLevel || 6) - anchorCount * 1.4));
+    const halfChasm = 18 + effectiveGap * 11; // px from center 320
+    const leftEdge = Math.max(120, Math.round(320 - halfChasm));
+    const rightEdge = Math.min(520, Math.round(320 + halfChasm));
+    const isHigh = effectiveGap >= 6.5;
+    const isMid = effectiveGap >= 3.5 && effectiveGap < 6.5;
+    const accent = isHigh ? '#F87171' : (isMid ? '#FBBF24' : '#34D399');
+    const leftTitle = ar ? 'الظاهر' : 'Inner Self';
+    const leftSub = ar ? 'سلوك • كلام • اختيارات' : 'Beliefs • Intentions • Values';
+    const rightTitle = ar ? 'الباطن' : 'Outer Action';
+    const rightSub = ar ? 'قناعات • نوايا • قيم' : 'Speech • Habits • Choices';
+    const bridgeColor = anchorCount === 3 ? '#34D399' : '#E5C985';
+    const span = rightEdge - leftEdge;
+
+    return `
+      <svg viewBox="0 0 640 206" width="100%" style="min-width:460px;height:auto;" xmlns="http://www.w3.org/2000/svg" aria-label="Inner and Outer Alignment Bridge">
+        <defs>
+          <linearGradient id="skyGapGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#132227"/>
+            <stop offset="100%" stop-color="${isHigh ? '#2B1418' : (isMid ? '#232419' : '#102A28')}"/>
+          </linearGradient>
+          <linearGradient id="cliffGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#274048"/>
+            <stop offset="100%" stop-color="#122026"/>
+          </linearGradient>
+        </defs>
+
+        <rect x="0" y="0" width="640" height="206" rx="16" fill="url(#skyGapGrad)"/>
+
+        <!-- Subtle Tension / Harmony Aura Inside Canyon -->
+        <rect x="${leftEdge}" y="70" width="${span}" height="122" fill="${accent}" fill-opacity="${isHigh ? '0.14' : (isMid ? '0.09' : '0.12')}"/>
+
+        <!-- Left Cliff -->
+        <path d="M0 92 L${leftEdge} 92 L${leftEdge - 14} 206 L0 206 Z" fill="url(#cliffGrad)" stroke="${ar ? '#B38E44' : '#56A39B'}" stroke-width="2"/>
+        <!-- Right Cliff -->
+        <path d="M${rightEdge} 92 L640 92 L640 206 L${rightEdge + 14} 206 Z" fill="url(#cliffGrad)" stroke="${ar ? '#56A39B' : '#B38E44'}" stroke-width="2"/>
+
+        <!-- Bridge Anchor Towers -->
+        <rect x="${leftEdge - 12}" y="52" width="10" height="42" rx="3" fill="#B38E44"/>
+        <rect x="${rightEdge + 2}" y="52" width="10" height="42" rx="3" fill="#B38E44"/>
+
+        <!-- Arch & Suspension Cables (Lock In With Each Anchor) -->
+        ${anchorCount >= 1 ? `
+          <path d="M${leftEdge - 7} 56 Q320 ${anchorCount === 3 ? 82 : 110} ${rightEdge + 7} 56" fill="none" stroke="${bridgeColor}" stroke-width="2.8" stroke-linecap="round"/>
+          <line x1="${leftEdge + span * 0.25}" y1="74" x2="${leftEdge + span * 0.25}" y2="96" stroke="${bridgeColor}" stroke-width="1.3" stroke-opacity="0.7"/>
+          <line x1="${leftEdge + span * 0.75}" y1="74" x2="${leftEdge + span * 0.75}" y2="96" stroke="${bridgeColor}" stroke-width="1.3" stroke-opacity="0.7"/>
+        ` : `
+          <path d="M${leftEdge - 7} 56 Q320 120 ${rightEdge + 7} 56" fill="none" stroke="#F87171" stroke-opacity="0.45" stroke-width="1.6" stroke-dasharray="6 6"/>
+        `}
+
+        <!-- Bridge Deck Planks -->
+        ${[0, 1, 2, 3, 4].map((pIdx) => {
+          const pw = Math.max(10, (span - 16) / 5);
+          const px = leftEdge + 8 + pIdx * pw;
+          const solid = anchorCount >= 2 || (!isHigh && (pIdx === 0 || pIdx === 4)) || anchorCount === 3;
+          const yDrop = !solid && isHigh ? (pIdx === 2 ? 20 : 9) : 0;
+          return `<rect x="${px + 1.5}" y="${93 + yDrop}" width="${pw - 3}" height="8" rx="3" fill="${solid ? bridgeColor : '#7F1D1D'}" fill-opacity="${solid ? '0.92' : '0.68'}"/>`;
+        }).join('')}
+
+        <!-- Golden Center Keystone When Aligned -->
+        ${effectiveGap <= 3.6 || anchorCount === 3 ? `
+          <circle cx="320" cy="96" r="14" fill="#065F46" stroke="#34D399" stroke-width="2.2"/>
+          <text x="320" y="100" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="800">✓</text>
+        ` : `
+          <text x="320" y="140" text-anchor="middle" fill="${accent}" font-size="11" font-weight="800">
+            ${ar ? '⚡ فجوة الصراع الداخلي' : '⚡ Conflict Gap'} (${effectiveGap.toFixed(1)}/10)
+          </text>
+        `}
+
+        <!-- Cliff Labels -->
+        <text x="${Math.round(leftEdge / 2)}" y="138" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="800">${leftTitle}</text>
+        <text x="${Math.round(leftEdge / 2)}" y="160" text-anchor="middle" fill="#E5C985" font-size="9.5" font-weight="700">${leftSub}</text>
+        <text x="${Math.round((rightEdge + 640) / 2)}" y="138" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="800">${rightTitle}</text>
+        <text x="${Math.round((rightEdge + 640) / 2)}" y="160" text-anchor="middle" fill="#E5C985" font-size="9.5" font-weight="700">${rightSub}</text>
+
+        <!-- Top Badge -->
+        <rect x="200" y="14" width="240" height="24" rx="12" fill="rgba(15,28,33,0.85)" stroke="${accent}" stroke-width="1.2"/>
+        <text x="320" y="30" text-anchor="middle" fill="${accent}" font-size="10" font-weight="800">
+          ${ar ? `جسور التقوى المفعّلة: ${anchorCount} / 3` : `Taqwa Alignment Bridges: ${anchorCount} / 3`}
+        </text>
       </svg>
     `;
   }
@@ -462,72 +604,97 @@
     `;
   }
 
-  // Session 8 Module 1: Interactive Network of Stations Causal Graph (PDF p. 88)
-  function renderNetworkOfStationsSVG(stations, weakKey, links, lang) {
+  // Session 8 Module 1: Interactive Network of Stations Causal Graph (Leverage Halos)
+  function renderNetworkOfStationsSVG(stations, weakKey, links, lang, rootCounts) {
     const pos = {
-      taqwa: { x: 240, y: 48 },
-      tawakkul: { x: 380, y: 100 },
-      rida: { x: 400, y: 205 },
-      yaqin: { x: 300, y: 270 },
-      taslim: { x: 180, y: 270 },
-      mahabbah: { x: 80, y: 205 },
-      ubudiyyah: { x: 100, y: 100 }
+      taqwa: { x: 240, y: 50 },
+      tawakkul: { x: 382, y: 102 },
+      rida: { x: 400, y: 208 },
+      yaqin: { x: 300, y: 274 },
+      taslim: { x: 180, y: 274 },
+      mahabbah: { x: 80, y: 208 },
+      ubudiyyah: { x: 98, y: 102 }
     };
+    const counts = rootCounts || {};
     const ar = lang === 'ar';
     return `
-      <svg viewBox="0 0 480 320" width="100%" style="max-width:480px;height:auto;" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox="0 0 480 328" width="100%" style="max-width:480px;height:auto;" xmlns="http://www.w3.org/2000/svg">
         <defs>
-          <marker id="netArrow" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
+          <marker id="netArrow" markerWidth="9" markerHeight="9" refX="7" refY="3.5" orient="auto">
             <polygon points="0 0, 8 3.5, 0 7" fill="#E5C985"/>
           </marker>
         </defs>
-        <circle cx="240" cy="166" r="112" fill="none" stroke="#4B6B73" stroke-opacity="0.28" stroke-dasharray="4 4"/>
+        <circle cx="240" cy="168" r="118" fill="none" stroke="#4B6B73" stroke-opacity="0.24" stroke-dasharray="4 4"/>
         ${(links || []).map((lnk) => {
           const p1 = pos[lnk.from], p2 = pos[lnk.to];
           if (!p1 || !p2) return '';
           const dx = p2.x - p1.x, dy = p2.y - p1.y, len = Math.hypot(dx, dy) || 1;
-          const x1 = p1.x + (dx / len) * 26, y1 = p1.y + (dy / len) * 26;
-          const x2 = p2.x - (dx / len) * 30, y2 = p2.y - (dy / len) * 30;
-          return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#E5C985" stroke-width="2.4" marker-end="url(#netArrow)" class="pathway-active"/>`;
+          const x1 = p1.x + (dx / len) * 28, y1 = p1.y + (dy / len) * 28;
+          const x2 = p2.x - (dx / len) * 32, y2 = p2.y - (dy / len) * 32;
+          const mx = (x1 + x2) / 2 + (-dy / len) * 14;
+          const my = (y1 + y2) / 2 + (dx / len) * 14;
+          const isToWeak = lnk.to === weakKey;
+          return `<path d="M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}" fill="none" stroke="${isToWeak ? '#E5C985' : '#56A39B'}" stroke-opacity="${isToWeak ? '0.95' : '0.68'}" stroke-width="${isToWeak ? 2.8 : 2}" marker-end="url(#netArrow)" class="neural-flow"/>`;
         }).join('')}
         ${stations.map((st) => {
           const p = pos[st.key];
           const isWeak = st.key === weakKey;
-          const isRoot = (links || []).some((l) => l.from === st.key);
+          const outCnt = counts[st.key] || 0;
+          const isRoot = outCnt > 0;
           return `
             <g data-action="setNetStation" data-arg="${st.key}" style="cursor:pointer;">
-              <circle cx="${p.x}" cy="${p.y}" r="${isWeak ? 28 : 24}" fill="${isWeak ? '#9F1239' : (isRoot ? '#B38E44' : '#26363D')}" stroke="#E5C985" stroke-width="${isWeak || isRoot ? 2.4 : 1.3}"/>
-              <text x="${p.x}" y="${p.y + 4}" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="800">${st.name}</text>
+              ${isRoot ? `<circle cx="${p.x}" cy="${p.y}" r="${28 + outCnt * 4}" fill="none" stroke="#E5C985" stroke-opacity="0.32" stroke-width="1.4" stroke-dasharray="3 3"/>` : ''}
+              <circle cx="${p.x}" cy="${p.y}" r="${isWeak ? 30 : 25}" fill="${isWeak ? '#9F1239' : (isRoot ? '#B38E44' : '#26363D')}" stroke="${isWeak ? '#FECDD3' : '#E5C985'}" stroke-width="${isWeak || isRoot ? 2.4 : 1.3}"/>
+              <text x="${p.x}" y="${p.y + 4}" text-anchor="middle" fill="#FFFFFF" font-size="10.2" font-weight="800">${st.name}</text>
+              ${outCnt > 0 ? `
+                <circle cx="${p.x + 19}" cy="${p.y - 19}" r="9" fill="#065F46" stroke="#34D399" stroke-width="1.2"/>
+                <text x="${p.x + 19}" y="${p.y - 15.5}" text-anchor="middle" fill="#FFFFFF" font-size="9" font-weight="800">+${outCnt}</text>
+              ` : ''}
             </g>
           `;
         }).join('')}
-        <text x="240" y="168" text-anchor="middle" fill="#E5C985" font-size="10" font-weight="700">${ar ? 'شبكة المنازل' : 'Station Network'}</text>
+        <text x="240" y="164" text-anchor="middle" fill="#E5C985" font-size="10" font-weight="800">${ar ? 'شبكة التأثير' : 'Influence Map'}</text>
+        <text x="240" y="179" text-anchor="middle" fill="#94A3B8" font-size="8.5" font-weight="700">${ar ? 'اضغط أي منزلة' : 'Click any node'}</text>
       </svg>
     `;
   }
 
-  // Session 8 Module 2: Clickable Somatic Body-Map SVG
-  function renderSomaticBodySVG(activeZone, lang) {
+  // Session 8 Module 2: Refined Anatomical Somatic Body-Map SVG (No Overlapping Circles)
+  function renderSomaticBodySVG(activeZone, lang, intensity) {
     const ar = lang === 'ar';
+    const lvl = Number(intensity || 6);
+    const toneFill = lvl >= 7 ? 'rgba(225,29,72,0.52)' : (lvl >= 4 ? 'rgba(179,142,68,0.52)' : 'rgba(16,185,129,0.48)');
+    const toneStroke = lvl >= 7 ? '#FDA4AF' : (lvl >= 4 ? '#E5C985' : '#6EE7B7');
     const zones = [
-      { id: 'head', cx: 110, cy: 36, r: 14, lbl: ar ? 'الرأس' : 'Head' },
-      { id: 'throat', cx: 110, cy: 66, r: 10, lbl: ar ? 'الحلق' : 'Throat' },
-      { id: 'shoulders', cx: 70, cy: 92, r: 11, lbl: ar ? 'الأكتاف' : 'Shoulders' },
-      { id: 'chest', cx: 110, cy: 112, r: 16, lbl: ar ? 'الصدر' : 'Chest' },
-      { id: 'stomach', cx: 110, cy: 162, r: 15, lbl: ar ? 'المعدة' : 'Gut' }
+      { id: 'head', cx: 130, cy: 48, r: 17, lbl: ar ? 'الرأس' : 'Head' },
+      { id: 'throat', cx: 130, cy: 90, r: 13, lbl: ar ? 'الحلق' : 'Throat' },
+      { id: 'shoulders', cx: 74, cy: 122, r: 15, lbl: ar ? 'الأكتاف' : 'Shoulders' },
+      { id: 'chest', cx: 130, cy: 146, r: 21, lbl: ar ? 'الصدر' : 'Chest' },
+      { id: 'stomach', cx: 130, cy: 210, r: 19, lbl: ar ? 'المعدة' : 'Gut' }
     ];
     return `
-      <svg viewBox="0 0 220 230" width="100%" style="max-width:210px;height:auto;" xmlns="http://www.w3.org/2000/svg">
-        <!-- Minimalist Silhouette -->
-        <circle cx="110" cy="36" r="22" fill="#1D2D34" stroke="#648891" stroke-width="1.6"/>
-        <path d="M98 58 L98 72 C70 76, 52 94, 48 134 L48 214 L172 214 L172 134 C168 94, 150 76, 122 72 L122 58 Z"
-          fill="#1D2D34" stroke="#648891" stroke-width="1.6" stroke-linejoin="round"/>
+      <svg viewBox="0 0 260 276" width="100%" style="max-width:250px;height:auto;" xmlns="http://www.w3.org/2000/svg" aria-label="Somatic Body Map">
+        <defs>
+          <linearGradient id="somSilhouette" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#223840"/>
+            <stop offset="100%" stop-color="#132227"/>
+          </linearGradient>
+        </defs>
+        <!-- Head -->
+        <ellipse cx="130" cy="48" rx="28" ry="33" fill="url(#somSilhouette)" stroke="#6E959E" stroke-width="1.6"/>
+        <!-- Neck & Shoulders Silhouette -->
+        <path d="M114 78 L114 96 C80 100, 48 118, 42 162 L38 258 L222 258 L218 162 C212 118, 180 100, 146 96 L146 78 Z"
+          fill="url(#somSilhouette)" stroke="#6E959E" stroke-width="1.6" stroke-linejoin="round"/>
+        <!-- Subtle Shoulder Mirror Marker -->
+        <circle cx="186" cy="122" r="10" fill="rgba(86,163,155,0.12)" stroke="#6E959E" stroke-opacity="0.35" stroke-dasharray="2 3"/>
+        <line x1="89" y1="122" x2="176" y2="122" stroke="#6E959E" stroke-opacity="0.18" stroke-dasharray="3 4"/>
         ${zones.map((z) => {
           const act = activeZone === z.id;
           return `
             <g data-action="setBodyZone" data-arg="${z.id}" style="cursor:pointer;">
-              <circle cx="${z.cx}" cy="${z.cy}" r="${z.r}" fill="${act ? 'rgba(179,142,68,0.55)' : 'rgba(86,163,155,0.22)'}" stroke="#E5C985" stroke-width="${act ? 2.4 : 1.2}" class="${act ? 'neuro-node-active' : ''}"/>
-              <text x="${z.cx}" y="${z.cy + 3.5}" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="800">${z.lbl}</text>
+              ${act ? `<circle cx="${z.cx}" cy="${z.cy}" r="${z.r + 9}" fill="none" stroke="${toneStroke}" stroke-width="1.5" stroke-opacity="0.6" class="neuro-ring-ping"/>` : ''}
+              <circle cx="${z.cx}" cy="${z.cy}" r="${z.r}" fill="${act ? toneFill : 'rgba(86,163,155,0.2)'}" stroke="${act ? toneStroke : '#94A3B8'}" stroke-width="${act ? 2.4 : 1.2}"/>
+              <text x="${z.cx}" y="${z.cy + 3.5}" text-anchor="middle" fill="#FFFFFF" font-size="${z.id === 'shoulders' ? 7.6 : 9.2}" font-weight="800">${z.lbl}</text>
             </g>
           `;
         }).join('')}
@@ -535,23 +702,25 @@
     `;
   }
 
-  // Session 9 Module 1: Dual-Arrow Dilts Pyramid SVG (PDF p. 121)
+  // Session 9 Module 1: Dual-Arrow Dilts Pyramid SVG (True RTL Mirroring in Arabic)
   function renderDiltsPyramidSVG(activeLvl, lang) {
     const ar = lang === 'ar';
     const names = ar
       ? ['الغاية', 'الهوية', 'القيم والمعتقدات', 'القدرات والمهارات', 'السلوك', 'البيئة']
       : ['Purpose', 'Identity', 'Values & Beliefs', 'Capabilities', 'Behavior', 'Environment'];
     const colors = ['#DC2626', '#65A30D', '#7C3AED', '#0D9488', '#D97706', '#2563EB'];
+    const upX = ar ? 424 : 36;
+    const downX = ar ? 36 : 424;
     return `
       <svg viewBox="0 0 460 250" width="100%" style="max-width:460px;height:auto;" xmlns="http://www.w3.org/2000/svg">
-        <!-- Upward Awareness Arrow (Left) -->
-        <path d="M36 225 L36 32" stroke="#34D399" stroke-width="5" stroke-linecap="round"/>
-        <polygon points="36,18 26,38 46,38" fill="#34D399"/>
-        <text x="36" y="242" text-anchor="middle" fill="#34D399" font-size="9.5" font-weight="800">${ar ? 'الوعي' : 'Awareness'}</text>
-        <!-- Downward Cascade Arrow (Right) -->
-        <path d="M424 22 L424 218" stroke="#F87171" stroke-width="5" stroke-linecap="round"/>
-        <polygon points="424,232 414,212 434,212" fill="#F87171"/>
-        <text x="424" y="245" text-anchor="middle" fill="#F87171" font-size="9.5" font-weight="800">${ar ? 'أثر التغيير' : 'Cascade'}</text>
+        <!-- Upward Awareness Arrow (Right in AR, Left in EN) -->
+        <path d="M${upX} 225 L${upX} 32" stroke="#34D399" stroke-width="5" stroke-linecap="round"/>
+        <polygon points="${upX},18 ${upX - 10},38 ${upX + 10},38" fill="#34D399"/>
+        <text x="${upX}" y="242" text-anchor="middle" fill="#34D399" font-size="9.5" font-weight="800">${ar ? 'الوعي' : 'Awareness'}</text>
+        <!-- Downward Cascade Arrow (Left in AR, Right in EN) -->
+        <path d="M${downX} 22 L${downX} 218" stroke="#F87171" stroke-width="5" stroke-linecap="round"/>
+        <polygon points="${downX},232 ${downX - 10},212 ${downX + 10},212" fill="#F87171"/>
+        <text x="${downX}" y="245" text-anchor="middle" fill="#F87171" font-size="9.5" font-weight="800">${ar ? 'أثر التغيير' : 'Cascade'}</text>
         <!-- 6 Pyramid Tiers -->
         ${names.map((nm, idx) => {
           const lvl = 5 - idx;
@@ -576,6 +745,7 @@
     drawConcentricPetalWheel,
     hitTestConcentricWheel,
     renderNeuroSVG,
+    renderInnerOuterBridgeSVG,
     renderIhsanTriadSVG,
     renderPermaGearsSVG,
     renderIceberg8SVG,

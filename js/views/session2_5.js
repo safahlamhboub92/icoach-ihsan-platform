@@ -233,28 +233,46 @@
         <section class="card stack-md">
           <h2 class="h2">${d.valuesTitle}</h2>
           <div class="svg-stage">
-            <svg viewBox="0 0 660 110" width="100%" style="min-width:520px;height:auto;" xmlns="http://www.w3.org/2000/svg">
-              <rect x="10" y="18" width="175" height="72" rx="16" fill="#26363D" stroke="#B38E44" stroke-width="1.8"/>
-              <text x="97" y="48" text-anchor="middle" fill="#E5C985" font-size="13" font-weight="800">${ar ? '1. القيم (Values)' : '1. Values'}</text>
-              <text x="97" y="68" text-anchor="middle" fill="#FFFFFF" font-size="10">${ar ? 'المبادئ المهمة في حياتي' : 'Core life principles'}</text>
-              <path d="M192 54 L232 54" stroke="#E5C985" stroke-width="2.5" stroke-linecap="round"/>
-              <polygon points="236,54 226,48 226,60" fill="#E5C985"/>
-              <rect x="242" y="18" width="175" height="72" rx="16" fill="#26363D" stroke="#B38E44" stroke-width="1.8"/>
-              <text x="329" y="48" text-anchor="middle" fill="#E5C985" font-size="13" font-weight="800">${ar ? '2. المعتقدات (Beliefs)' : '2. Beliefs'}</text>
-              <text x="329" y="68" text-anchor="middle" fill="#FFFFFF" font-size="10">${ar ? 'تفسيري للأحداث وتوقعاتي' : 'Interpretations & convictions'}</text>
-              <path d="M424 54 L464 54" stroke="#E5C985" stroke-width="2.5" stroke-linecap="round"/>
-              <polygon points="468,54 458,48 458,60" fill="#E5C985"/>
-              <rect x="474" y="18" width="176" height="72" rx="16" fill="#B38E44"/>
-              <text x="562" y="48" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800">${ar ? '3. السلوك والمشاعر' : '3. Behavior & Feelings'}</text>
-              <text x="562" y="68" text-anchor="middle" fill="#1E2C32" font-size="10" font-weight="700">${ar ? '«أنا عند ظن عبدي بي»' : '"I am as My servant thinks"'}</text>
+            <svg viewBox="0 0 660 118" width="100%" style="min-width:520px;height:auto;" xmlns="http://www.w3.org/2000/svg">
+              ${(ar ? [
+                { i: 0, x: 474, title: '1. القيم', sub: 'المبادئ المهمة في حياتي', fill: '#26363D', stroke: '#B38E44', tFill: '#E5C985', sFill: '#FFFFFF' },
+                { i: 1, x: 242, title: '2. المعتقدات', sub: 'تفسيري للأحداث وتوقعاتي', fill: '#26363D', stroke: '#B38E44', tFill: '#E5C985', sFill: '#FFFFFF' },
+                { i: 2, x: 10, title: '3. السلوك والمشاعر', sub: '«أنا عند ظن عبدي بي»', fill: '#B38E44', stroke: '#E5C985', tFill: '#FFFFFF', sFill: '#1E2C32' }
+              ] : [
+                { i: 0, x: 10, title: '1. Values', sub: 'Core life principles', fill: '#26363D', stroke: '#B38E44', tFill: '#E5C985', sFill: '#FFFFFF' },
+                { i: 1, x: 242, title: '2. Beliefs', sub: 'Interpretations & convictions', fill: '#26363D', stroke: '#B38E44', tFill: '#E5C985', sFill: '#FFFFFF' },
+                { i: 2, x: 474, title: '3. Behavior & Feelings', sub: '"I am as My servant thinks"', fill: '#B38E44', stroke: '#E5C985', tFill: '#FFFFFF', sFill: '#1E2C32' }
+              ]).map((bx) => {
+                const act = (state.s2ValStage || 0) === bx.i;
+                return `
+                  <g data-action="setS2ValStage" data-arg="${bx.i}" style="cursor:pointer;">
+                    <rect x="${bx.x}" y="20" width="176" height="74" rx="16" fill="${bx.fill}" stroke="${act ? '#34D399' : bx.stroke}" stroke-width="${act ? '3' : '1.6'}"/>
+                    <text x="${bx.x + 88}" y="52" text-anchor="middle" fill="${bx.tFill}" font-size="13.5" font-weight="800">${bx.title}</text>
+                    <text x="${bx.x + 88}" y="73" text-anchor="middle" fill="${bx.sFill}" font-size="10.2" font-weight="700">${bx.sub}</text>
+                  </g>
+                `;
+              }).join('')}
+              ${ar ? `
+                <path d="M466 57 L426 57" stroke="#E5C985" stroke-width="2.6" stroke-linecap="round"/>
+                <polygon points="421,57 431,51 431,63" fill="#E5C985"/>
+                <path d="M234 57 L194 57" stroke="#E5C985" stroke-width="2.6" stroke-linecap="round"/>
+                <polygon points="189,57 199,51 199,63" fill="#E5C985"/>
+              ` : `
+                <path d="M194 57 L234 57" stroke="#E5C985" stroke-width="2.6" stroke-linecap="round"/>
+                <polygon points="239,57 229,51 229,63" fill="#E5C985"/>
+                <path d="M426 57 L466 57" stroke="#E5C985" stroke-width="2.6" stroke-linecap="round"/>
+                <polygon points="471,57 461,51 461,63" fill="#E5C985"/>
+              `}
             </svg>
           </div>
           <div class="grid grid-3 items-stretch">
-            ${d.qaCards.map((c) => `
-              <div class="subcard stack-sm">
+            ${d.qaCards.map((c, ci) => `
+              <button type="button" data-action="setS2ValStage" data-arg="${ci}"
+                class="${(state.s2ValStage || 0) === ci ? 'gold-card' : 'subcard'} stack-sm"
+                style="text-align:start;cursor:pointer;border-width:${(state.s2ValStage || 0) === ci ? '2px' : '1px'};">
                 <h3 class="h3 text-gold">${c.q}</h3>
                 <p class="muted small" style="margin:0;">${c.a}</p>
-              </div>
+              </button>
             `).join('')}
           </div>
           <div class="gold-card stack-sm" style="text-align:center;">
@@ -340,23 +358,41 @@
           <section class="card stack-md">
             <h2 class="h2">${d.growTitle}</h2>
             <div class="svg-stage">
-              <svg viewBox="0 0 640 190" width="100%" style="min-width:480px;height:auto;" xmlns="http://www.w3.org/2000/svg">
-                ${[
-                  { i: 0, x: 20, y: 125, l: 'G' },
-                  { i: 1, x: 175, y: 92, l: 'R' },
-                  { i: 2, x: 330, y: 58, l: 'O' },
-                  { i: 3, x: 485, y: 24, l: 'W' }
-                ].map((st) => {
-                  const act = state.s3GrowStage === st.i;
-                  return `
-                    <g data-action="setS3GrowStage" data-arg="${st.i}" style="cursor:pointer;">
-                      <rect x="${st.x}" y="${st.y}" width="138" height="48" rx="14" fill="${act ? '#B38E44' : '#26363D'}" stroke="#E5C985" stroke-width="${act ? '2.2' : '1.2'}"/>
-                      <circle cx="${st.x + 24}" cy="${st.y + 24}" r="14" fill="#1E2C32"/>
-                      <text x="${st.x + 24}" y="${st.y + 28}" text-anchor="middle" fill="#E5C985" font-size="12" font-weight="800">${st.l}</text>
-                      <text x="${st.x + 86}" y="${st.y + 28}" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="800">${d.growStages[st.i].short}</text>
-                    </g>
-                  `;
-                }).join('')}
+              <svg viewBox="0 0 640 194" width="100%" style="min-width:480px;height:auto;" xmlns="http://www.w3.org/2000/svg">
+                ${(() => {
+                  const steps = ar ? [
+                    { i: 0, x: 482, y: 126, l: 'G' },
+                    { i: 1, x: 328, y: 92, l: 'R' },
+                    { i: 2, x: 174, y: 58, l: 'O' },
+                    { i: 3, x: 20, y: 24, l: 'W' }
+                  ] : [
+                    { i: 0, x: 20, y: 126, l: 'G' },
+                    { i: 1, x: 174, y: 92, l: 'R' },
+                    { i: 2, x: 328, y: 58, l: 'O' },
+                    { i: 3, x: 482, y: 24, l: 'W' }
+                  ];
+                  const connectors = steps.slice(0, 3).map((s, idx) => {
+                    const nxt = steps[idx + 1];
+                    const x1 = ar ? s.x : s.x + 138;
+                    const y1 = s.y + 18;
+                    const x2 = ar ? nxt.x + 138 : nxt.x;
+                    const y2 = nxt.y + 28;
+                    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#E5C985" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="4 4"/>`;
+                  }).join('');
+                  return connectors + steps.map((st) => {
+                    const act = state.s3GrowStage === st.i;
+                    const badgeCx = ar ? st.x + 114 : st.x + 24;
+                    const txtCx = ar ? st.x + 54 : st.x + 86;
+                    return `
+                      <g data-action="setS3GrowStage" data-arg="${st.i}" style="cursor:pointer;">
+                        <rect x="${st.x}" y="${st.y}" width="138" height="48" rx="14" fill="${act ? '#B38E44' : '#26363D'}" stroke="#E5C985" stroke-width="${act ? '2.4' : '1.2'}"/>
+                        <circle cx="${badgeCx}" cy="${st.y + 24}" r="14" fill="#1E2C32"/>
+                        <text x="${badgeCx}" y="${st.y + 28}" text-anchor="middle" fill="#E5C985" font-size="12" font-weight="800">${st.l}</text>
+                        <text x="${txtCx}" y="${st.y + 28}" text-anchor="middle" fill="#FFFFFF" font-size="12.5" font-weight="800">${d.growStages[st.i].short}</text>
+                      </g>
+                    `;
+                  }).join('');
+                })()}
               </svg>
             </div>
             <div class="dark-card stack-md">
@@ -380,7 +416,7 @@
             ${state.s3GrowStage === 1 ? `
               <div class="subcard stack-md animate-fade-in">
                 <div class="row-between">
-                  <h3 class="h3">${ar ? 'عجلة الحياة التفاعلية لاستكشاف الرضا والتسليم (ص 22)' : 'Live Wheel of Life for Rida & Taslim (p. 22)'}</h3>
+                  <h3 class="h3">${ar ? 'عجلة الحياة التفاعلية لاستكشاف الرضا والتسليم' : 'Live Wheel of Life for Rida & Taslim'}</h3>
                   <span class="badge badge-dark">${ar ? 'المتوسط:' : 'Avg:'} <span id="mini-wheel-avg">${miniAvg}</span> / 10</span>
                 </div>
                 <div class="grid grid-12 items-center">
@@ -408,37 +444,76 @@
 
     if (mod === 3) {
       const g = state.s3GapLevel;
-      const gapPx = g * 12;
-      const msg = g >= 7
-        ? (ar ? 'فجوة واسعة ← صراع داخلي مرتفع؛ التقوى هي المراقبة الدائمة لله التي تضيق الفجوة بين الباطن والظاهر.' : 'Wide Gap → High inner conflict; Taqwa brings Inner and Outer into one direction.')
-        : (g >= 4
-          ? (ar ? 'فجوة متوسطة ← وعي متنامٍ؛ خطوة صادقة تضيق المسافة بين القول والفعل.' : 'Moderate Gap → Growing awareness; one honest step narrows the gap.')
-          : (ar ? 'فجوة ضيقة ← صدق واتساق وبداية السكينة والسلام النفسي.' : 'Narrow Gap → Congruence, honesty, and inner Sakinah.'));
+      const anchors = state.s3BridgeAnchors || {};
+      const anchorCount = [0, 1, 2].filter((k) => Boolean(anchors[String(k)])).length;
+      const effGap = Math.max(1, Math.min(10, Number(g) - anchorCount * 1.4));
+      const presets = ar ? [
+        { lbl: 'تسويف هدف مهم', gap: 8, q: 'ما الخوف الخفي وراء تأجيل الخطوة التي تقول إنك تريدها؟' },
+        { lbl: '«موافق» ظاهراً ورفض باطناً', gap: 9, q: 'ما الذي تخشى خسارته لو عبّرت عن رفضك بصدق وهدوء؟' },
+        { lbl: 'أعرف الصواب ولا أفعله', gap: 7, q: 'أي عادة أو قناعة قديمة تنافس قيمتك اليوم؟' }
+      ] : [
+        { lbl: 'Procrastinating a goal', gap: 8, q: 'What hidden fear sits beneath delaying the goal you say you want?' },
+        { lbl: 'Saying Yes, feeling No', gap: 9, q: 'What do you fear losing if you voiced your honest boundary?' },
+        { lbl: 'Know right, avoid doing it', gap: 7, q: 'Which old habit or belief is competing with your core value today?' }
+      ];
+      const anchorItems = ar ? [
+        { t: '1. التسمية الصادقة', d: 'الاعتراف بالفجوة بدون لوم أو جلد ذات.' },
+        { t: '2. فحص النية', d: 'مراجعة الدافع: خوف من الناس أم تقوى الله؟' },
+        { t: '3. خطوة متسقة', d: 'أصغر فعل ظاهر يطابق قيمتك اليوم.' }
+      ] : [
+        { t: '1. Honest Naming', d: 'Naming the gap without blame or shame.' },
+        { t: '2. Intention Check', d: 'Checking motive: fear of people vs. Taqwa.' },
+        { t: '3. Aligned Step', d: 'One tiny outward act matching your inner value.' }
+      ];
+      const msg = effGap >= 6.5
+        ? (ar ? 'فجوة واسعة ← صراع داخلي ونزيف طاقة مرتفع. فعّل جسور التقوى لتقريب الباطن من الظاهر.' : 'Wide Gap → High inner conflict & energy drain. Activate Taqwa bridges to close the distance.')
+        : (effGap >= 3.5
+          ? (ar ? 'فجوة متوسطة ← وعي متنامٍ وبداية التئام الجسر بين القول والفعل.' : 'Moderate Gap → Growing awareness as the bridge locks in between word and deed.')
+          : (ar ? 'فجوة ضيقة ← صدق واتساق وبداية السكينة والسلام النفسي.' : 'Narrow Gap → Congruence, integrity, and inner Sakinah.'));
       const signCount = Object.values(state.s3GapSigns).filter(Boolean).length;
+      const activePreset = presets[state.s3BridgePreset] || null;
 
       return `
         <div class="stack-lg animate-fade-in">
           ${hero(DATA, state, 3, d.heroTitle, d.heroSub)}
           <section class="card stack-md">
             <h2 class="h2">${d.gapTitle}</h2>
-            <div class="svg-stage">
-              <svg viewBox="0 0 600 120" width="100%" style="min-width:460px;height:auto;" xmlns="http://www.w3.org/2000/svg">
-                <rect x="${Math.max(12, 130 - gapPx)}" y="24" width="160" height="72" rx="14" fill="#26363D" stroke="#56A39B" stroke-width="1.8"/>
-                <text x="${Math.max(92, 210 - gapPx)}" y="54" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800">${ar ? 'الباطن' : 'Inner Self'}</text>
-                <text x="${Math.max(92, 210 - gapPx)}" y="74" text-anchor="middle" fill="#E5C985" font-size="9.5">${ar ? 'قناعات • نوايا • قيم' : 'Beliefs • Intentions'}</text>
-                <rect x="${Math.min(428, 310 + gapPx)}" y="24" width="160" height="72" rx="14" fill="#26363D" stroke="#B38E44" stroke-width="1.8"/>
-                <text x="${Math.min(508, 390 + gapPx)}" y="54" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800">${ar ? 'الظاهر' : 'Outer Action'}</text>
-                <text x="${Math.min(508, 390 + gapPx)}" y="74" text-anchor="middle" fill="#E5C985" font-size="9.5">${ar ? 'سلوك • كلام • اختيارات' : 'Speech • Choices'}</text>
-                <text x="300" y="64" text-anchor="middle" fill="${g >= 7 ? '#FCA5A5' : '#E5C985'}" font-size="11" font-weight="800">${ar ? 'التقوى تضيق الفجوة' : 'Taqwa Closes Gap'}</text>
-              </svg>
+
+            <div class="row-wrap" style="gap:6px;">
+              <span class="small muted" style="font-weight:800;">${ar ? 'سيناريوهات جاهزة:' : 'Conflict Presets:'}</span>
+              ${presets.map((pr, pi) => `
+                <button type="button" data-action="applyS3BridgePreset" data-arg="${pi}" data-arg2="${pr.gap}"
+                  class="btn ${state.s3BridgePreset === pi ? 'btn-dark' : 'btn-cream'}">${pr.lbl}</button>
+              `).join('')}
             </div>
+
+            <div class="svg-stage">
+              ${global.SvgDiagrams.renderInnerOuterBridgeSVG(g, anchors, state.lang)}
+            </div>
+
+            ${activePreset ? `<div class="gold-card small" style="font-weight:800;">✦ ${ar ? 'سؤال كوتشنج مقترح لهذا الموقف:' : 'Suggested Coaching Question:'} «${activePreset.q}»</div>` : ''}
+
+            <div class="grid grid-3" style="gap:8px;">
+              ${anchorItems.map((an, ai) => {
+                const on = Boolean(anchors[String(ai)]);
+                return `
+                  <button type="button" data-action="toggleS3BridgeAnchor" data-arg="${ai}"
+                    class="btn ${on ? 'btn-emerald' : 'btn-cream'}"
+                    style="flex-direction:column;align-items:flex-start;text-align:start;padding:12px;height:100%;">
+                    <span class="small" style="font-weight:800;">${on ? '✓ ' : '+ '}${an.t}</span>
+                    <span class="small" style="opacity:0.86;font-weight:600;margin-top:2px;">${an.d}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
             <div class="subcard stack-sm">
               <div class="row-between small" style="font-weight:800;">
-                <span>${ar ? 'اسحب لتجربة اتساع الفجوة أو ضيقها:' : 'Slide to test Gap width:'}</span>
-                <span class="text-gold">${g} / 10</span>
+                <span>${ar ? 'شدة الصراع المبدئي (قبل الجسور):' : 'Raw Conflict Width (before bridges):'}</span>
+                <span class="text-gold">${g} / 10 ← ${ar ? 'الفجوة الفعالة:' : 'Effective Gap:'} ${effGap.toFixed(1)}</span>
               </div>
               <input type="range" min="1" max="10" value="${g}" data-input-action="setS3Gap" />
-              <div class="${g >= 7 ? 'panel-rose' : (g >= 4 ? 'panel-amber' : 'panel-emerald')} small" style="font-weight:700;">${msg}</div>
+              <div class="${effGap >= 6.5 ? 'panel-rose' : (effGap >= 3.5 ? 'panel-amber' : 'panel-emerald')} small" style="font-weight:700;">${msg}</div>
             </div>
 
             <div class="subcard stack-sm">
@@ -477,64 +552,298 @@
       `;
     }
 
-    // Module 4: 20-Minute Triad Practice Studio
+    // Module 4: Dual-Mode Triad Practice Studio (Interactive Role Simulator + 20-Min Live Classroom Room)
     const stList = DATA.stationsRef[state.lang];
+    const stIdx = Number(state.s3AssignedStation || 0) % stList.length;
+    const curStation = stList[stIdx];
+    const triadPlaybooks = ar ? [
+      { coachQ: '«ما الذي تخشى فقده إن تصرفت بصدق تام أمام الله في هذا الموقف؟»', clientBrief: 'عميل يؤجّل قراراً مهنياً أخلاقياً خوفاً من خسارة رضا مديره.', obsWatch: 'راقب هل يستكشف الكوتش معنى التقوى دون إصدار حكم أو وعظ.' },
+      { coachQ: '«ما الأسباب العملية في يدك الآن، وما الجزء الذي يحتاج أن تسلّمه لله؟»', clientBrief: 'رائد أعمال يعمل 14 ساعة يومياً ويشتكي من أرق وخوف مستمر من الفشل.', obsWatch: 'راقب هل يفصل الكوتش بوضوح بين السعي والتعلّق بالنتائج.' },
+      { coachQ: '«أي جزء من القصة تشعر أنه يؤلمك إنسانياً، وأي جزء يقاوم القدر؟»', clientBrief: 'عميل يمر بتحول مفاجئ في عمله ويخلط بين الحزن الإنساني والسخط.', obsWatch: 'راقب هل يحترم الكوتش الحزن الطبيعي دون فرض إيجابية مصطنعة.' },
+      { coachQ: '«ما الوعد أو القيمة التي لو استندت إليها اليوم تغيّرت زاوية رؤيتك؟»', clientBrief: 'عميل متردد بين خيارين ويفكر بقلق شديد حول المستقبل.', obsWatch: 'راقب عمق الصمت بعد السؤال وقدرة الكوتش على إتاحة مساحة تأمل.' },
+      { coachQ: '«بعد أن بذلت وسعك، ما الذي سيصبح أخف لو سمحت لنفسك بالتسليم؟»', clientBrief: 'أم تشعر بالإرهاق لمحاولتها التحكم في كل تفاصيل حياة أبنائها.', obsWatch: 'راقب هل ينجرف الكوتش لإعطاء نصائح تربية بدلاً من الأسئلة المفتوحة.' },
+      { coachQ: '«لو اتخذت هذه الخطوة بدافع الحب لله لا الخوف، ماذا سيتغيّر؟»', clientBrief: 'عميل يؤدي العبادات كقائمة مهام ويشعر بفتور داخلي.', obsWatch: 'راقب نبرة الرحمة وخلو الجلسة من اللوم أو المقارنة.' },
+      { coachQ: '«كيف يمكن لهذا التحدي اليومي أن يتحول إلى مساحة قرب ومعنى؟»', clientBrief: 'مدير يشعر أن عمله روتيني ومنفصل عن رسالته في الحياة.', obsWatch: 'راقب هل يربط الكوتش الجلسة بأصغر خطوة عملية واحدة في الختام.' }
+    ] : [
+      { coachQ: '"What do you fear losing if you acted with complete honesty before Allah here?"', clientBrief: 'A client delays an ethical work decision fearing a manager\'s reaction.', obsWatch: 'Watch if the coach explores Taqwa without judging or lecturing.' },
+      { coachQ: '"What practical steps are in your hands, and what needs to be entrusted to Allah?"', clientBrief: 'A founder works 14h/day with insomnia, terrified of failure.', obsWatch: 'Watch if the coach separates responsible effort from outcome clinging.' },
+      { coachQ: '"Which part hurts humanly, and which part resists what already happened?"', clientBrief: 'A client facing sudden change confuses natural grief with resentment.', obsWatch: 'Watch if the coach honors human grief without toxic positivity.' },
+      { coachQ: '"Which divine promise or inner anchor shifts how you see this crossroads?"', clientBrief: 'A client feels frozen between two options, anxious about the future.', obsWatch: 'Watch if the coach holds silence after the question for reflection.' },
+      { coachQ: '"After doing your part, what would feel lighter if you surrendered the rest?"', clientBrief: 'A parent feels drained trying to control every detail of their child\'s path.', obsWatch: 'Watch if the coach slips into advice instead of open inquiry.' },
+      { coachQ: '"If you took this step from love of Allah rather than fear, what shifts?"', clientBrief: 'A client treats worship like a rigid checklist and feels distant.', obsWatch: 'Watch for tone of mercy, zero blame, and zero comparison.' },
+      { coachQ: '"How can this daily responsibility become a space of meaning and devotion?"', clientBrief: 'A manager feels work is mechanical and disconnected from purpose.', obsWatch: 'Watch if the session closes with one concrete micro-step.' }
+    ];
+    const pb = triadPlaybooks[stIdx] || triadPlaybooks[0];
+
+    const triadMode = state.s3TriadMode === 'room' ? 'room' : 'sim';
+    const simRole = state.s3TriadSimRole || 'coach';
+    const simTurn = Number(state.s3TriadSimTurn || 0);
+    const simAnswers = state.s3TriadSimAnswers || {};
+    const simTurnsData = ar ? {
+      coach: [
+        { scene: 'العميل: «أقول إنني متوكل، لكنني لا أنام وأراقب كل تفصيلة حتى لا أفشل.»', q: 'ما أفضل سؤال كوتشنج إحسان الآن؟', opts: [
+          { l: '«اعمل جدول مراقبة يومي أدق لتطمئن.»', ok: false, fb: 'حل سطحي يغذّي القلق والسيطرة ولا يعالج الفجوة.' },
+          { l: '«الرزق مكتوب، يجب أن تتوقف عن القلق فوراً.»', ok: false, fb: 'فخ وعظ وتوجيه مباشر يغلق مساحة استكشاف المشاعر.' },
+          { l: '«بعد أن تأخذ بالأسباب، ما الذي يجعل التسليم صعباً على قلبك الآن؟»', ok: true, fb: 'ممتاز! يربط الأخذ بالأسباب بالتوكل بلطف وبدون أحكام.' }
+        ]},
+        { scene: 'سكت العميل 4 ثوانٍ وبدا متأثراً بعد سؤالك.', q: 'كيف تتصرف ككوتش حاضر؟', opts: [
+          { l: 'تملأ الصمت فوراً بسؤال جديد لتخفيف التوتر.', ok: false, fb: 'القلق من الصمت يقطع لحظة وعي عميقة.' },
+          { l: 'تلتزم بصمت الـ 5 ثوانٍ الداعم وتترك له مساحة الإدراك.', ok: true, fb: 'رائع! الصمت الذهبي من أقوى أدوات الحضور (كفاءة ICF).' },
+          { l: 'تطمئنه بسرعة: «كلنا نمر بنفس الشيء».', ok: false, fb: 'طمأنة متسرعة تخطف تجربة العميل الخاصة.' }
+        ]},
+        { scene: 'قال العميل: «أعتقد أنني أخاف أن أضيع كل ما بنيته.»', q: 'ما أقوى سؤال ختامي للخطوة العملية؟', opts: [
+          { l: '«ما أصغر خطوة تسليم وعمل متوازن تجربها هذا الأسبوع؟»', ok: true, fb: 'إتقان كامل! خطوة صغيرة محددة ومرتبطة بوعي العميل نفسه.' },
+          { l: '«غيّر نمط حياتك بالكامل من الغد.»', ok: false, fb: 'هدف ضخم وغير واقعي يولّد تسويفاً وإحباطاً.' },
+          { l: '«سأعطيك 5 تمارين جاهزة تلتزم بها يومياً.»', ok: false, fb: 'تحويل الجلسة لتوجيه يُضعف ملكية العميل لخطته.' }
+        ]}
+      ],
+      observer: [
+        { scene: 'سمعت الكوتش يقول: «لا تقلق، ربنا يختبرك فقط اصبر».', q: 'ما أدق ملاحظة للمراقب الصامت؟', opts: [
+          { l: 'ممتاز — تذكير روحي مباشر وفي محله.', ok: false, fb: 'انتبه: فرض معنى جاهز يغلق مساحة التعبير عن الألم.' },
+          { l: 'ظهر فخ الوعظ؛ يحتاج الكوتش للاستئذان والعودة لسؤال مفتوح.', ok: true, fb: 'دقيق! المراقب الواعي يلتقط التحول من الاستكشاف إلى التوجيه.' },
+          { l: 'أقاطع الجلسة فوراً وأصحح الكوتش أمام العميل.', ok: false, fb: 'المراقب صامت تماماً أثناء الجلسة ويشارك ملاحظاته في وقت التقييم.' }
+        ]},
+        { scene: 'لاحظت أن العميل قال «أعرف الصواب لكن أؤجله دائماً».', q: 'ماذا تدوّن في بطاقة المراقبة؟', opts: [
+          { l: 'إشارة واضحة لفجوة بين الباطن والظاهر تستحق الاستكشاف.', ok: true, fb: 'ملاحظة ذهبية! هذه إحدى العلامات الثلاث للصراع الداخلي.' },
+          { l: 'العميل غير جاد ويجب إنهاء الجلسة.', ok: false, fb: 'حكم مسبق يتعارض مع عقلية الكوتش.' },
+          { l: 'تجاهل العبارة لأنها ليست خطة عمل.', ok: false, fb: 'تجاهل الإشارة يفوّت جذر التعطل الحقيقي.' }
+        ]},
+        { scene: 'حان وقت التغذية الراجعة (3 دقائق).', q: 'بأي أسلوب تقدّم ملاحظتك للكوتش؟', opts: [
+          { l: 'تبدأ بنقد كل الأخطاء بسرعة قبل انتهاء الوقت.', ok: false, fb: 'النقد الحاد يرفع الدفاعية ويقلل التعلم.' },
+          { l: 'تذكر أقوى سؤال أولاً ثم نقطة تطوير واحدة محددة بلطف.', ok: true, fb: 'ممتاز! توازن مهني يدعم ثقة الكوتش ونموه.' },
+          { l: 'تكتفي بقول «أداء رائع» دون ملاحظات محددة.', ok: false, fb: 'المجاملة العامة لا تبني مهارة عملية.' }
+        ]}
+      ],
+      client: [
+        { scene: 'تأمل هذا السؤال: «لو نظرت لهذا القلق كرسالة، ما القيمة التي يطلب حمايتها؟»', q: 'ما الشعور أو الإدراك الأقرب لتجربتك الحقيقية؟', opts: [
+          { l: 'أحمي شعوري بالأمان والاستقرار وأحمله وحدي.', ok: true, fb: 'وعي عميق! رؤية الاحتياج خلف القلق تفتح باب التوكل.' },
+          { l: 'أريد حلاً سحرياً يخفي الشعور فوراً.', ok: false, fb: 'الرغبة في الإخفاء السريع تمنعك من سماع رسالة الشعور.' },
+          { l: 'لا أعرف، فقط أريد قائمة مهام.', ok: false, fb: 'القفز للمهام قبل الوعي يعيد نفس دائرة الضغط.' }
+        ]},
+        { scene: 'بعد الصمت الداعم، ماذا لاحظت في جسدك؟', q: 'اختر الاستجابة الأصدق الآن:', opts: [
+          { l: 'خفّ توتر الصدر قليلاً عندما لم يُحكم عليّ.', ok: true, fb: 'جميل! الأمان النفسي والحضور يهدّئان الجهاز العصبي.' },
+          { l: 'شعرت أنني يجب أن أُرضي الكوتش بإجابة مثالية.', ok: false, fb: 'ملاحظة مهمة لمشاركتها بصراحة؛ العميل لا يُمتحن.' },
+          { l: 'انشغلت بتجهيز العذر القادم.', ok: false, fb: 'التأمل الداخلي يبدأ بالتوقف عن التبرير.' }
+        ]},
+        { scene: 'الختام: خطوتك الصغيرة المرتبطة بعادة.', q: 'أي صياغة أكثر واقعية؟', opts: [
+          { l: '«بعد صلاة العصر: 5 دقائق بلا موبايل لكتابة نعمة وتفويض هم اليوم.»', ok: true, fb: 'ممتازة! محددة، صغيرة لا تفشل، ومرتبطة بعادة ثابتة.' },
+          { l: '«سأكون هادئاً دائماً من الغد.»', ok: false, fb: 'عامة جداً ولا تقاس عملياً.' },
+          { l: '«سأقرأ 4 كتب خلال أسبوع.»', ok: false, fb: 'مجهدة وقد تُعيد الشعور بالتقصير.' }
+        ]}
+      ]
+    } : {
+      coach: [
+        { scene: 'Client: "I say I trust Allah, yet I can\'t sleep and micromanage every detail so I won\'t fail."', q: 'Which Ihsan coaching question fits best now?', opts: [
+          { l: '"Build a tighter daily checklist so you feel in control."', ok: false, fb: 'Surface fix feeding hyper-control rather than resolving the gap.' },
+          { l: '"Provision is written — stop worrying right now."', ok: false, fb: 'Preaching trap that closes down emotional exploration.' },
+          { l: '"After taking your practical steps, what makes surrendering the rest feel hard right now?"', ok: true, fb: 'Spot on! Bridges practical effort with Tawakkul gently.' }
+        ]},
+        { scene: 'The client pauses quietly for 4 seconds, visibly moved.', q: 'What does a present coach do?', opts: [
+          { l: 'Fill the silence immediately with a new question.', ok: false, fb: 'Discomfort with silence cuts off emerging insight.' },
+          { l: 'Hold 5 seconds of grounded silence for reflection.', ok: true, fb: 'Masterful! Golden silence unlocks deeper self-awareness.' },
+          { l: 'Reassure quickly: "Everyone feels that way."', ok: false, fb: 'Premature reassurance bypasses the client\'s lived moment.' }
+        ]},
+        { scene: 'Client: "I think I\'m terrified of losing everything I built."', q: 'Choose the strongest closing step question:', opts: [
+          { l: '"What tiny balanced act of effort + surrender can you practice this week?"', ok: true, fb: 'Excellent! Specific, small, and client-owned.' },
+          { l: '"Overhaul your entire schedule starting tomorrow."', ok: false, fb: 'Too big — invites procrastination.' },
+          { l: '"Here are 5 daily tasks I want you to complete."', ok: false, fb: 'Directive advice weakens client ownership.' }
+        ]}
+      ],
+      observer: [
+        { scene: 'You hear the coach say: "Don\'t worry, God is testing you — just be patient."', q: 'Best Silent Observer note?', opts: [
+          { l: '"Great — timely spiritual reminder."', ok: false, fb: 'Imposing meaning shuts down the client\'s emotional expression.' },
+          { l: '"Preaching trap appeared; suggest asking permission + open inquiry."', ok: true, fb: 'Accurate! Spots the shift from inquiry to directing.' },
+          { l: '"Interrupt immediately and correct the coach."', ok: false, fb: 'Observers stay completely silent until debrief.' }
+        ]},
+        { scene: 'The client says: "I know what I should do, yet I keep avoiding it."', q: 'What do you capture on your scorecard?', opts: [
+          { l: '"Clear Inner-Outer gap cue worth exploring gently."', ok: true, fb: 'Golden observation — one of the 3 conflict signs.' },
+          { l: '"Client lacks commitment."', ok: false, fb: 'Judgmental label against coaching mindset.' },
+          { l: '"Ignore it and focus only on tasks."', ok: false, fb: 'Misses the root of the stuck pattern.' }
+        ]},
+        { scene: 'Debrief window begins (3 min).', q: 'How do you deliver feedback?', opts: [
+          { l: 'List every mistake quickly before time runs out.', ok: false, fb: 'Heavy critique triggers defensiveness.' },
+          { l: 'Lead with the strongest question + one gentle growth edge.', ok: true, fb: 'Balanced, supportive ICF-aligned feedback.' },
+          { l: 'Just say "Great job!" with no specifics.', ok: false, fb: 'Vague praise doesn\'t grow skill.' }
+        ]}
+      ],
+      client: [
+        { scene: 'Reflect on: "If this anxiety were protecting a core value, what would it be?"', q: 'Which reflection feels most honest?', opts: [
+          { l: '"I\'m trying to protect safety all by myself."', ok: true, fb: 'Deep clarity! Naming the need opens space for Tawakkul.' },
+          { l: '"I just want a quick trick to stop feeling it."', ok: false, fb: 'Quick suppression blocks the deeper message.' },
+          { l: '"Skip feelings and give me a checklist."', ok: false, fb: 'Rushing to tasks often repeats the stress cycle.' }
+        ]},
+        { scene: 'After calm silence, what shifts inside?', q: 'Pick the truest response:', opts: [
+          { l: '"My chest softens slightly when I feel unjudged."', ok: true, fb: 'Psychological safety and presence regulate the nervous system.' },
+          { l: '"I must give the coach the perfect answer."', ok: false, fb: 'Worth naming openly — coaching is not an exam.' },
+          { l: '"I start rehearsing excuses."', ok: false, fb: 'Awareness begins when we pause defending.' }
+        ]},
+        { scene: 'Closing: tiny habit-anchored micro-step.', q: 'Which commitment sticks best?', opts: [
+          { l: '"After Asr prayer: 5 phone-free minutes to note 1 blessing & surrender today\'s worry."', ok: true, fb: 'Specific, tiny, habit-anchored, and sustainable.' },
+          { l: '"Be calm all the time starting tomorrow."', ok: false, fb: 'Too vague to measure or sustain.' },
+          { l: '"Read 4 books this week."', ok: false, fb: 'Overwhelming and risks guilt.' }
+        ]}
+      ]
+    };
+    const roleTurns = simTurnsData[simRole] || simTurnsData.coach;
+    const curTurn = roleTurns[Math.min(simTurn, roleTurns.length - 1)];
+    const simKey = `${simRole}-${simTurn}`;
+    const simPicked = simAnswers[simKey];
+    let simScore = 0;
+    roleTurns.forEach((tr, ti) => {
+      const pIdx = simAnswers[`${simRole}-${ti}`];
+      if (pIdx !== undefined && tr.opts[pIdx] && tr.opts[pIdx].ok) simScore += 1;
+    });
+
+    // Live 20-Min Room Phase Calculations (1200s total)
+    const elapsedSec = Math.max(0, 1200 - state.s3TriadSec);
+    const pctDone = Math.min(100, Math.round((elapsedSec / 1200) * 100));
     const phaseText = state.s3TriadSec > 300
-      ? (ar ? 'المرحلة 1: جلسة الكوتشنج والعميل (15 دقيقة)' : 'Phase 1: Live Coaching Dialogue (15 min)')
-      : (ar ? 'المرحلة 2: تغذية راجعة من المراقب الصامت (5 دقائق)' : 'Phase 2: Observer Debrief (5 min)');
+      ? (ar ? 'المرحلة 1 (0–15 د): جلسة الكوتشنج والعميل' : 'Phase 1 (0–15m): Live Coaching Dialogue')
+      : (state.s3TriadSec > 120
+        ? (ar ? 'المرحلة 2 (15–18 د): ملاحظات المراقب الصامت' : 'Phase 2 (15–18m): Silent Observer Feedback')
+        : (ar ? 'المرحلة 3 (18–20 د): استخلاص الدروس والختام' : 'Phase 3 (18–20m): Joint Debrief & Wrap-up'));
     const mm = String(Math.floor(state.s3TriadSec / 60)).padStart(2, '0');
     const ss = String(state.s3TriadSec % 60).padStart(2, '0');
+    const obsCount = [0, 1, 2, 3].filter((i) => Boolean(state.s3ObsChecks[String(i)])).length;
+    const autoInsight = obsCount === 4
+      ? (ar ? 'أداء متكامل: حافظ الكوتش على الحضور وعدم الوعظ مع التقاط الفجوة وفتح وعي العميل.' : 'Strong mastery: Coach held presence without preaching, spotted the gap, and sparked insight.')
+      : (obsCount >= 2
+        ? (ar ? 'أداء جيد مع فرصة تطوير: راجع المعيار غير المحدّد أعلاه ليكون التركيز الأول في الجولة القادمة.' : 'Solid round with 1–2 growth edges: prioritize the unchecked item(s) in the next triad round.')
+        : (ar ? 'بداية تدريبية: جرّب استخدام السؤال الافتتاحي للمنزلة مع صمت 5 ثوانٍ بعد إجابة العميل.' : 'Warm-up round: lean on the station starter prompt and hold 5s golden silence after replies.'));
 
     return `
       <div class="stack-lg animate-fade-in">
         ${hero(DATA, state, 3, d.heroTitle, d.heroSub)}
         <section class="card stack-md">
-          <div class="row-between">
+          <div class="row-between" style="gap:10px;flex-wrap:wrap;">
             <div><h2 class="h2">${d.triadTitle}</h2><p class="muted small" style="margin:4px 0 0;">${d.triadSub}</p></div>
-            <div class="row-wrap">
-              <button type="button" data-action="spinTriadStation" class="btn btn-gold">🎲 ${ar ? 'تعيين منزلة عشوائية' : 'Spin Station'}</button>
-              <span id="triad-clock" class="badge badge-dark font-en" style="font-size:15px;padding:8px 14px;">${mm}:${ss}</span>
-              <button type="button" data-action="toggleTriadTimer" class="btn btn-dark">${state.s3TriadRunning ? (ar ? 'إيقاف' : 'Pause') : (ar ? 'ابدأ' : 'Start')}</button>
-              <button type="button" data-action="resetTriadTimer" class="btn btn-cream">↺</button>
+            <div class="row-wrap" style="gap:6px;">
+              <button type="button" data-action="setS3TriadMode" data-arg="sim" class="btn ${triadMode === 'sim' ? 'btn-dark' : 'btn-cream'}">🎭 ${ar ? 'محاكاة تفاعلية' : 'Interactive Simulator'}</button>
+              <button type="button" data-action="setS3TriadMode" data-arg="room" class="btn ${triadMode === 'room' ? 'btn-dark' : 'btn-cream'}">⏱️ ${ar ? 'غرفة التدريب (20 د)' : '20-Min Live Room'}</button>
             </div>
           </div>
-          <div class="dark-card row-between">
-            <div>
-              <div class="small" style="color:rgba(255,255,255,0.75);">${phaseText}</div>
-              <div class="small text-gold-lt" style="font-weight:800;margin-top:2px;">${ar ? 'المنزلة المعيّنة للغرفة:' : 'Assigned Station:'}</div>
+
+          <div class="dark-card row-between" style="gap:10px;flex-wrap:wrap;">
+            <div class="row-wrap" style="gap:8px;">
+              <span class="small text-gold-lt" style="font-weight:800;">${ar ? 'المنزلة المعيّنة:' : 'Assigned Station:'}</span>
+              <span class="badge" style="background:var(--gold-royal);color:#FFF;font-size:13px;padding:5px 12px;">✦ ${curStation.name}</span>
             </div>
-            <span class="badge" style="background:var(--gold-royal);color:#FFF;font-size:14px;padding:6px 14px;">✦ ${stList[state.s3AssignedStation].name}</span>
-          </div>
-          <div class="grid grid-3 items-stretch">
-            <div class="subcard stack-sm">
-              <h3 class="h3">1. ${ar ? 'الكوتش (Coach)' : 'Coach'}</h3>
-              <p class="muted small" style="margin:0;">${ar ? 'يطرح أسئلة كوتشنج حول المنزلة دون وعظ.' : 'Asks open questions on the assigned station without preaching.'}</p>
-            </div>
-            <div class="subcard stack-sm">
-              <h3 class="h3">2. ${ar ? 'العميل (Client)' : 'Client'}</h3>
-              <p class="muted small" style="margin:0;">${ar ? 'يتحدث عن تجربته الحقيقية وأين الفجوة بين باطنه وظاهره.' : 'Shares lived experience with the station and any inner-outer gap.'}</p>
-            </div>
-            <div class="dark-card stack-sm">
-              <h3 class="h3 text-gold-lt">3. ${ar ? 'المراقب الصامت (لا يتكلم تماماً)' : 'Silent Observer (No Speaking)'}</h3>
-              ${d.triadObsLabels.map((lbl, i) => `
-                <label class="row-wrap small" style="cursor:pointer;">
-                  <input type="checkbox" ${state.s3ObsChecks[String(i)] ? 'checked' : ''} data-action="toggleS3Obs" data-arg="${i}" />
-                  <span>${lbl}</span>
-                </label>
-              `).join('')}
+            <div class="row-wrap" style="gap:6px;">
+              <select class="select admin-quick-select" data-change-action="setS3Station" aria-label="Station">
+                ${stList.map((s, i) => `<option value="${i}" ${stIdx === i ? 'selected' : ''}>${s.name}</option>`).join('')}
+              </select>
+              <button type="button" data-action="spinTriadStation" class="btn btn-gold">🎲 ${ar ? 'منزلة عشوائية' : 'Random'}</button>
             </div>
           </div>
-          <div class="subcard stack-sm">
-            <div class="row-between">
-              <h3 class="h3">${ar ? 'بطاقة ملاحظات المراقب الصامت' : 'Silent Observer Scorecard Notes'}</h3>
-              <button type="button" data-action="copyS3ObsNotes" class="btn">📋 ${ar ? 'نسخ التقييم' : 'Copy Notes'}</button>
+
+          ${triadMode === 'sim' ? `
+            <div class="stack-md">
+              <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+                <div class="row-wrap" style="gap:6px;">
+                  <button type="button" data-action="setS3SimRole" data-arg="coach" class="btn ${simRole === 'coach' ? 'btn-dark' : 'btn-cream'}">1. ${ar ? 'دور الكوتش' : 'Coach'}</button>
+                  <button type="button" data-action="setS3SimRole" data-arg="client" class="btn ${simRole === 'client' ? 'btn-dark' : 'btn-cream'}">2. ${ar ? 'دور العميل' : 'Client'}</button>
+                  <button type="button" data-action="setS3SimRole" data-arg="observer" class="btn ${simRole === 'observer' ? 'btn-dark' : 'btn-cream'}">3. ${ar ? 'المراقب الصامت' : 'Silent Observer'}</button>
+                </div>
+                <span class="badge badge-emerald">${ar ? 'النتيجة:' : 'Score:'} ${simScore} / 3</span>
+              </div>
+
+              <div class="stepper-row">
+                ${[0, 1, 2].map((ti) => `
+                  <button type="button" data-action="setS3SimTurn" data-arg="${ti}"
+                    class="btn ${simTurn === ti ? 'btn-gold' : (simAnswers[`${simRole}-${ti}`] !== undefined ? 'btn-emerald' : 'btn-cream')}"
+                    style="flex:1;">${ar ? `الجولة ${ti + 1}` : `Turn ${ti + 1}`}</button>
+                `).join('')}
+              </div>
+
+              <div class="subcard stack-sm">
+                <div class="gold-card small" style="font-weight:800;">${curTurn.scene}</div>
+                <div class="h3">${curTurn.q}</div>
+                <div class="stack-sm">
+                  ${curTurn.opts.map((opt, oi) => {
+                    const chosen = simPicked === oi;
+                    const cls = simPicked !== undefined
+                      ? (chosen ? (opt.ok ? 'btn-emerald' : 'btn-rose') : (opt.ok ? 'btn-dashed-hint' : 'btn-cream'))
+                      : 'btn-cream';
+                    return `
+                      <button type="button" data-action="answerS3Sim" data-arg="${oi}"
+                        class="btn ${cls}" style="justify-content:flex-start;text-align:start;padding:12px 14px;">
+                        ${opt.l}
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+                ${simPicked !== undefined && curTurn.opts[simPicked] ? `
+                  <div class="${curTurn.opts[simPicked].ok ? 'panel-emerald' : 'panel-rose'} small stack-sm animate-fade-in">
+                    <strong>${curTurn.opts[simPicked].ok ? (ar ? '✓ اختيار مهني دقيق' : '✓ Skillful Choice') : (ar ? '✕ تنبيه مهني' : '✕ Coaching Alert')}</strong>
+                    <div>${curTurn.opts[simPicked].fb}</div>
+                  </div>
+                ` : ''}
+                <div class="row-between">
+                  <button type="button" data-action="resetS3Sim" class="btn">${ar ? 'إعادة المحاكاة' : 'Reset Simulator'}</button>
+                  ${simTurn < 2 ? `<button type="button" data-action="setS3SimTurn" data-arg="${simTurn + 1}" class="btn btn-dark">${ar ? 'الجولة التالية ←' : 'Next Turn →'}</button>` : ''}
+                </div>
+              </div>
             </div>
-            <div class="grid grid-3">
-              <input class="input" type="text" value="${esc(state.s3ObsNotes.bestQ || '')}" data-input-action="setS3ObsNote" data-arg="bestQ" placeholder="${ar ? 'أقوى سؤال أثّر في العميل...' : 'Most impactful question...'}" />
-              <input class="input" type="text" value="${esc(state.s3ObsNotes.gap || '')}" data-input-action="setS3ObsNote" data-arg="gap" placeholder="${ar ? 'أين ظهرت الفجوة؟' : 'Where did the gap appear?'}" />
-              <input class="input" type="text" value="${esc(state.s3ObsNotes.shift || '')}" data-input-action="setS3ObsNote" data-arg="shift" placeholder="${ar ? 'ما الذي اكتشفه العميل؟' : 'What did the client discover?'}" />
+          ` : `
+            <div class="stack-md">
+              <div class="subcard stack-sm">
+                <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+                  <strong class="small">${phaseText}</strong>
+                  <div class="row-wrap" style="gap:6px;">
+                    <span id="triad-clock" class="badge badge-dark font-en" style="font-size:15px;padding:6px 14px;">${mm}:${ss}</span>
+                    <button type="button" data-action="toggleTriadTimer" class="btn btn-dark">${state.s3TriadRunning ? (ar ? 'إيقاف' : 'Pause') : (ar ? 'ابدأ' : 'Start')}</button>
+                    <button type="button" data-action="resetTriadTimer" class="btn btn-cream">${ar ? 'إعادة' : 'Reset'}</button>
+                  </div>
+                </div>
+                <div class="triad-phase-track">
+                  <div class="triad-phase-fill" style="width:${pctDone}%;"></div>
+                </div>
+                <div class="row-between small muted">
+                  <span>0:00 — ${ar ? 'جلسة كوتشنج (15 د)' : 'Coaching (15m)'}</span>
+                  <span>15:00 — ${ar ? 'المراقب (3 د)' : 'Observer (3m)'}</span>
+                  <span>18:00 — ${ar ? 'ختام (2 د)' : 'Debrief (2m)'}</span>
+                </div>
+              </div>
+
+              <div class="grid grid-3 items-stretch">
+                <div class="subcard stack-sm">
+                  <h3 class="h3">1. ${ar ? 'الكوتش (Coach)' : 'Coach'}</h3>
+                  <div class="gold-card small" style="font-weight:700;">${pb.coachQ}</div>
+                  <p class="muted small" style="margin:0;">${ar ? 'استأذن أولاً، التزم بصمت 5 ثوانٍ، وتجنب الوعظ المباشر.' : 'Ask permission first, hold 5s silence, and avoid preaching.'}</p>
+                </div>
+                <div class="subcard stack-sm">
+                  <h3 class="h3">2. ${ar ? 'العميل (Client)' : 'Client'}</h3>
+                  <p class="small" style="margin:0;font-weight:700;">${pb.clientBrief}</p>
+                  <p class="muted small" style="margin:0;">${ar ? 'يمكنك مشاركة موقف حقيقي مشابه تشعر فيه بفجوة بين الباطن والظاهر.' : 'Or bring a real lived situation where an inner-outer gap shows up.'}</p>
+                </div>
+                <div class="dark-card stack-sm">
+                  <h3 class="h3 text-gold-lt">3. ${ar ? 'المراقب الصامت' : 'Silent Observer'}</h3>
+                  <div class="small" style="color:rgba(255,255,255,0.85);">${pb.obsWatch}</div>
+                  ${d.triadObsLabels.map((lbl, i) => `
+                    <label class="row-wrap small" style="cursor:pointer;">
+                      <input type="checkbox" ${state.s3ObsChecks[String(i)] ? 'checked' : ''} data-action="toggleS3Obs" data-arg="${i}" />
+                      <span>${lbl}</span>
+                    </label>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="subcard stack-sm">
+                <div class="row-between">
+                  <h3 class="h3">${ar ? 'بطاقة ملاحظات المراقب الصامت + الملخص الذكي' : 'Observer Scorecard Notes & Auto-Insight'}</h3>
+                  <button type="button" data-action="copyS3ObsNotes" class="btn">📋 ${ar ? 'نسخ التقييم' : 'Copy Notes'}</button>
+                </div>
+                <div class="grid grid-3">
+                  <input class="input" type="text" value="${esc(state.s3ObsNotes.bestQ || '')}" data-input-action="setS3ObsNote" data-arg="bestQ" placeholder="${ar ? 'أقوى سؤال أثّر في العميل...' : 'Most impactful question...'}" />
+                  <input class="input" type="text" value="${esc(state.s3ObsNotes.gap || '')}" data-input-action="setS3ObsNote" data-arg="gap" placeholder="${ar ? 'أين ظهرت الفجوة؟' : 'Where did the gap appear?'}" />
+                  <input class="input" type="text" value="${esc(state.s3ObsNotes.shift || '')}" data-input-action="setS3ObsNote" data-arg="shift" placeholder="${ar ? 'ما الذي اكتشفه العميل؟' : 'What did the client discover?'}" />
+                </div>
+                <div class="panel-emerald small" style="font-weight:700;">
+                  ✦ ${ar ? `ملخص ذكي تلقائي (${obsCount}/4 معايير):` : `Auto Debrief Insight (${obsCount}/4 criteria):`} ${autoInsight}
+                </div>
+              </div>
             </div>
-          </div>
+          `}
         </section>
       </div>
     `;
@@ -822,7 +1131,7 @@
         <div class="stack-lg animate-fade-in">
           ${hero(DATA, state, 5, d.heroTitle, d.heroSub)}
           <section class="card stack-md">
-            <h2 class="h2">${ar ? 'منازل الروح مقابل منازل الأنا (ص 47)' : '7 Stations of the Soul vs. 4 Stations of the Ego (p. 47)'}</h2>
+            <h2 class="h2">${ar ? 'منازل الروح مقابل منازل الأنا' : '7 Stations of the Soul vs. 4 Stations of the Ego'}</h2>
             <div class="grid grid-2 items-stretch">
               <div class="dark-card stack-sm">
                 <h3 class="h3 text-gold-lt">✦ ${ar ? 'منازل الروح (7 منازل)' : '7 Stations of the Soul'}</h3>
@@ -867,16 +1176,23 @@
           <div class="gold-card small" style="font-weight:700;">✦ ${suf.note}</div>
 
           <div class="svg-stage">
-            <svg viewBox="0 0 700 104" width="100%" style="min-width:540px;height:auto;" xmlns="http://www.w3.org/2000/svg">
-              <line x1="50" y1="42" x2="650" y2="42" stroke="#4DA19B" stroke-width="2.5"/>
+            <svg viewBox="0 0 700 108" width="100%" style="min-width:540px;height:auto;" xmlns="http://www.w3.org/2000/svg">
+              <line x1="50" y1="42" x2="650" y2="42" stroke="#334E56" stroke-width="3"/>
+              ${(() => {
+                const actIdx = Number(state.s5JourneyIdx || 0);
+                const startX = ar ? 650 : 50;
+                const activeEndX = ar ? 650 - actIdx * 100 : 50 + actIdx * 100;
+                return `<line x1="${startX}" y1="42" x2="${activeEndX}" y2="42" stroke="#E5C985" stroke-width="3.5"/>`;
+              })()}
               ${d.journeySteps.map((st, i) => {
-                const cx = 50 + i * 100;
+                const cx = ar ? 650 - i * 100 : 50 + i * 100;
                 const act = state.s5JourneyIdx === i;
+                const passed = i < state.s5JourneyIdx;
                 return `
                   <g data-action="setS5Journey" data-arg="${i}" style="cursor:pointer;">
-                    <circle cx="${cx}" cy="42" r="${act ? 22 : 18}" fill="${i === 6 ? '#B38E44' : (act ? '#2D7E79' : '#26363D')}" stroke="#E5C985" stroke-width="${act ? 2.5 : 1.4}"/>
+                    <circle cx="${cx}" cy="42" r="${act ? 23 : 18}" fill="${i === 6 ? '#B38E44' : (act ? '#2D7E79' : (passed ? '#1F5C59' : '#26363D'))}" stroke="#E5C985" stroke-width="${act ? 2.6 : 1.4}"/>
                     <text x="${cx}" y="46" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="800">${i + 1}</text>
-                    <text x="${cx}" y="84" text-anchor="middle" fill="${act || i === 6 ? '#E5C985' : '#FFFFFF'}" font-size="11" font-weight="700">${st.name}</text>
+                    <text x="${cx}" y="86" text-anchor="middle" fill="${act || i === 6 ? '#E5C985' : '#FFFFFF'}" font-size="11.2" font-weight="700">${st.name}</text>
                   </g>
                 `;
               }).join('')}

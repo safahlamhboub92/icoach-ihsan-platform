@@ -784,7 +784,7 @@
         const clk = document.getElementById('allow-clock');
         const ring = document.getElementById('allow-ring');
         if (clk) clk.textContent = `${state.s8LetSec}s`;
-        if (ring) ring.setAttribute('stroke-dashoffset', String(176 - (176 * (state.s8LetDuration - state.s8LetSec)) / state.s8LetDuration));
+        if (ring) ring.setAttribute('stroke-dashoffset', String(276 - (276 * (state.s8LetDuration - state.s8LetSec)) / state.s8LetDuration));
       } else {
         clearInterval(timers.allow);
         timers.allow = null;
@@ -1552,6 +1552,7 @@
     setIcebergCase: (arg) => { state.activeIceberg = Number(arg); persist(); renderMain(); },
     setIcebergLens: (arg) => { state.icebergLens = arg; persist(); renderMain(); },
     setNeuro: (arg) => { state.activeNeuro = Number(arg); persist(); renderMain(); },
+    setNeuroMode: (arg) => { state.neuroStateMode = arg === 'stress' ? 'stress' : 'faith'; persist(); renderMain(); },
     setEvidenceFilter: (arg) => { state.evidenceFilter = arg; persist(); renderMain(); },
     toggleEvidence: (arg) => { state.openEvidence[arg] = !state.openEvidence[arg]; persist(); renderMain(); },
     copyEvidence: (arg) => {
@@ -1579,10 +1580,35 @@
     setS2DialogueStep: (arg) => { state.s2DialogueStep = Number(arg); persist(); renderMain(); },
     answerS2Dialogue: (arg, arg2) => { state.s2DialogueAnswers[String(arg)] = String(arg2); persist(); renderMain(); },
     setS2Station: (arg) => { state.s2StationIdx = Number(arg); persist(); renderMain(); },
+    setS2ValStage: (arg) => { state.s2ValStage = Number(arg); persist(); renderMain(); },
 
     // Session 3
     setS3GrowStage: (arg) => { state.s3GrowStage = Number(arg); persist(); renderMain(); },
+    applyS3BridgePreset: (arg, arg2) => {
+      state.s3BridgePreset = Number(arg);
+      state.s3GapLevel = Number(arg2) || 7;
+      persist(); renderMain();
+    },
+    toggleS3BridgeAnchor: (arg) => {
+      if (!state.s3BridgeAnchors) state.s3BridgeAnchors = {};
+      state.s3BridgeAnchors[String(arg)] = !state.s3BridgeAnchors[String(arg)];
+      persist(); renderMain();
+    },
     toggleS3GapSign: (arg) => { state.s3GapSigns[String(arg)] = !state.s3GapSigns[String(arg)]; persist(); renderMain(); },
+    setS3TriadMode: (arg) => { state.s3TriadMode = arg === 'room' ? 'room' : 'sim'; persist(); renderMain(); },
+    setS3SimRole: (arg) => { state.s3TriadSimRole = arg; state.s3TriadSimTurn = 0; persist(); renderMain(); },
+    setS3SimTurn: (arg) => { state.s3TriadSimTurn = Math.max(0, Math.min(2, Number(arg))); persist(); renderMain(); },
+    answerS3Sim: (arg) => {
+      if (!state.s3TriadSimAnswers) state.s3TriadSimAnswers = {};
+      const key = `${state.s3TriadSimRole || 'coach'}-${Number(state.s3TriadSimTurn || 0)}`;
+      state.s3TriadSimAnswers[key] = Number(arg);
+      persist(); renderMain();
+    },
+    resetS3Sim: () => {
+      state.s3TriadSimTurn = 0;
+      state.s3TriadSimAnswers = {};
+      persist(); renderMain();
+    },
     spinTriadStation: () => { state.s3AssignedStation = Math.floor(Math.random() * 7); persist(); renderMain(); },
     toggleTriadTimer,
     resetTriadTimer: () => { clearInterval(timers.triad); timers.triad = null; state.s3TriadRunning = false; state.s3TriadSec = 1200; renderMain(); },
@@ -1647,16 +1673,34 @@
     setS8IceLayer: (arg) => { state.s8IceLayer = Number(arg); persist(); renderMain(); },
     setS8LensDilemma: (arg) => { state.s8LensDilemma = Number(arg); persist(); renderMain(); },
     setS8LensStation: (arg) => { state.s8LensStation = Number(arg); persist(); renderMain(); },
-    setNetStation: (arg) => { state.s8NetWeak = arg; persist(); renderMain(); },
+    setNetStation: (arg) => { state.s8NetWeak = arg; state.s8NetPreset = ''; persist(); renderMain(); },
+    applyS8NetPreset: (arg) => {
+      const presets = {
+        control: { weak: 'tawakkul', links: [{ from: 'yaqin', to: 'tawakkul' }, { from: 'taslim', to: 'tawakkul' }, { from: 'yaqin', to: 'rida' }] },
+        guilt: { weak: 'rida', links: [{ from: 'mahabbah', to: 'rida' }, { from: 'yaqin', to: 'mahabbah' }, { from: 'mahabbah', to: 'taslim' }] },
+        dry: { weak: 'ubudiyyah', links: [{ from: 'taqwa', to: 'ubudiyyah' }, { from: 'mahabbah', to: 'ubudiyyah' }, { from: 'yaqin', to: 'taqwa' }] }
+      };
+      const pr = presets[arg];
+      if (!pr) return;
+      state.s8NetPreset = arg;
+      state.s8NetWeak = pr.weak;
+      state.s8NetLinks = pr.links.map((l) => ({ from: l.from, to: l.to, label: `${l.from} → ${l.to}` }));
+      persist(); renderMain();
+    },
     toggleNetLink: (arg, arg2) => {
       const idx = state.s8NetLinks.findIndex((l) => l.from === arg && l.to === arg2);
       if (idx >= 0) state.s8NetLinks.splice(idx, 1);
       else state.s8NetLinks.push({ from: arg, to: arg2, label: `${arg} → ${arg2}` });
+      state.s8NetPreset = '';
       persist(); renderMain();
     },
     toggleS8Book: (arg) => { state.s8BookOpen[String(arg)] = !state.s8BookOpen[String(arg)]; persist(); renderMain(); },
     setBodyZone: (arg) => { state.s8BodyZone = arg; persist(); renderMain(); },
-    setS8LetStep: (arg) => { state.s8LetStep = Number(arg); persist(); renderMain(); },
+    setS8LetViewMode: (arg) => { state.s8LetViewMode = arg === 'all' ? 'all' : 'guided'; persist(); renderMain(); },
+    setS8LetStep: (arg) => { state.s8LetStep = Math.max(0, Math.min(5, Number(arg))); persist(); renderMain(); },
+    setS8LetStepJump: (arg) => { state.s8LetStep = Math.max(0, Math.min(5, Number(arg))); state.s8LetViewMode = 'guided'; persist(); renderMain(); },
+    setS8LetEmotionChip: (arg) => { state.s8LetEmotion = arg; persist(); renderMain(); },
+    setS8LetSurrenderChip: (arg) => { state.s8LetSurrender = arg; persist(); renderMain(); },
     startAllowTimer,
     setS8Deck: (arg) => { state.s8DeckIdx = Number(arg); persist(); renderMain(); },
     toggleS8Numbers: () => { state.s8ForceNoNumbers = !state.s8ForceNoNumbers; persist(); renderMain(); },
@@ -1773,6 +1817,9 @@
     } else if (act === 'setS7ReflectNote') { state.s7ReflectNote = val; persist(); }
     else if (act === 'setS7Reflect') { state.s7Reflect[arg] = val; persist(); }
     else if (act === 'setS8Hw') { state.s8Homework[arg] = val; persist(); }
+    else if (act === 'setS8LetBefore') { state.s8LetIntensityBefore = Number(val); persist(); renderMain(); }
+    else if (act === 'setS8LetAfter') { state.s8LetIntensityAfter = Number(val); persist(); renderMain(); }
+    else if (act === 'setS8LetField') { state[arg] = val; persist(); }
     else if (act === 'setS9Intention') { state.s9IntentionNote = val; persist(); }
     else if (act === 'adminInviteField') { global.AdminPanelUI.state.inviteDraft[arg] = val; }
     else if (act === 'adminEditField' && global.AdminPanelUI.state.editDraft) { global.AdminPanelUI.state.editDraft[arg] = val; }
@@ -1802,6 +1849,7 @@
     const arg2 = el.getAttribute('data-arg2');
 
     if (act === 'selectSession') ACTIONS.selectSession(el.value);
+    else if (act === 'setS3Station') { state.s3AssignedStation = Number(el.value); persist(); renderMain(); }
     else if (act === 'setS4Compare') {
       if (arg === '7') state.s4Compare7Id = el.value;
       else state.s4Compare6Id = el.value;

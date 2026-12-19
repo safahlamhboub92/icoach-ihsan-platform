@@ -6,8 +6,21 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const VALID_ROLES = new Set(['admin', 'trainer', 'coach', 'client']);
 const VALID_STATUSES = new Set(['invited', 'active', 'suspended']);
+const VALID_COHORT_STATUSES = new Set(['active', 'archived']);
+const PERMISSION_BOOL_KEYS = [
+  'can_view_coach_mode',
+  'can_view_client_mode',
+  'can_switch_view_mode',
+  'can_view_program_map',
+  'can_view_companion',
+  'can_view_security_backup',
+  'can_view_progress_chart',
+  'can_export_print',
+] as const;
+const PERMISSION_BOOL_SET = new Set<string>(PERMISSION_BOOL_KEYS);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function getCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get('origin') || '*';
@@ -51,6 +64,17 @@ function sanitizeSessions(input: unknown): number[] | null {
     }
   }
   return Array.from(nums).sort((a, b) => a - b);
+}
+
+function sanitizeDate(raw: unknown): string | null {
+  if (raw === null || raw === undefined || raw === '') return null;
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (!DATE_RE.test(trimmed)) return null;
+  const d = new Date(`${trimmed}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toISOString().slice(0, 10) === trimmed ? trimmed : null;
 }
 
 function sanitizeRedirectUrl(raw: unknown): string | undefined {
@@ -153,14 +177,14 @@ Deno.serve(async (req: Request) => {
 
   try {
     if (action === 'list_overview') {
-      const [usersRes, cohortsRes, logsRes, progressRes] = await Promise.all([
+      const [usersRes, cohortsRes, logsRes, progressRes, rolePermsRes] = await Promise.all([
         adminClient
           .from('profiles')
           .select('id, email, full_name, role, status, cohort_id, unlocked_sessions_override, require_mfa, invited_at, last_sign_in_at, created_at')
           .order('created_at', { ascending: false }),
         adminClient
           .from('cohorts')
-          .select('id, name, unlocked_sessions, notes, created_at, updated_at')
+          .select('id, name, unlocked_sessions, notes, status, start_date, end_date, trainer_name, created_at, updated_at')
           .order('created_at', { ascending: true }),
         adminClient
           .from('audit_logs')
@@ -170,6 +194,10 @@ Deno.serve(async (req: Request) => {
         adminClient
           .from('cohort_progress_summary')
           .select('user_id, cohort_id, completed_sessions, completion_pct, answers_count, streak_days, last_active_at'),
+        adminClient
+          .from('role_permissions')
+          .select('*')
+          .order('role', { ascending: true }),
       ]);
 
       return jsonResponse(req, 200, {
@@ -178,7 +206,134 @@ Deno.serve(async (req: Request) => {
         cohorts: cohortsRes.data ?? [],
         auditLogs: logsRes.data ?? [],
         summaries: progressRes.data ?? [],
+        rolePermissions: rolePermsRes.data ?? [],
       });
+    }
+
+    if (action === 'update_role_permissions') {
+      const role = typeof body.role === 'string' ? body.role.trim() : '';
+      if (!VALID_ROLES.has(role)) {
+        return jsonResponse(req, 400, { error: 'INVALID_ROLE', message: 'Unsupported role.' });
+      }
+
+      const { data: existing, error: exErr } = await adminClient
+        .from('role_permissions')
+        .select('*')
+        .eq('role', role)
+        .single();
+      if (exErr || !existing) {
+        return jsonResponse(req, 404, { error: 'NOT_FOUND', message: 'Role permissions row not found.' });
+      }
+
+      const next: Record<string, unknown> = {
+        default_sessions:
+          body.default_sessions === undefined
+            ? existing.default_sessions
+            : (sanitizeSessions(body.default_sessions) ?? []),
+        use_cohort_sessions:
+          typeof body.use_cohort_sessions === 'boolean'
+            ? body.use_cohort_sessions
+            : Boolean(existing.use_cohort_sessions),
+        can_see_admin_in_progress: role === 'admin',
+      };
+
+      for (const k of PERMISSION_BOOL_KEYS) {
+        next[k] = typeof body[k] === 'boolean' ? body[k] : Boolean(existing[k]);
+      }
+
+      if (role === 'admin') {
+        next.default_sessions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+        next.use_cohort_sessions = false;
+        next.can_see_admin_in_progress = true;
+      } else {
+        next.can_see_admin_in_progress = false;
+      }
+
+      if (!next.can_view_coach_mode && !next.can_view_client_mode) {
+        return jsonResponse(req, 400, {
+          error: 'INVALID_VIEW_CONFIG',
+          message: 'At least one view mode (Coach View or Client View) must remain enabled.',
+        });
+      }
+
+      if (!(next.can_view_coach_mode && next.can_view_client_mode)) {
+        next.can_switch_view_mode = false;
+      }
+
+      const { data: saved, error: updErr } = await adminClient
+        .from('role_permissions')
+        .update(next)
+        .eq('role', role)
+        .select()
+        .single();
+
+      if (updErr) {
+        return jsonResponse(req, 400, { error: 'ROLE_PERM_UPDATE_FAILED', message: updErr.message });
+      }
+
+      await writeAudit('update_role_permissions', null, role, {
+        role,
+        before: existing,
+        after: saved,
+      });
+
+      return jsonResponse(req, 200, { ok: true, rolePermission: saved });
+    }
+
+    if (action === 'bulk_toggle_tab') {
+      const permissionKey = typeof body.permission_key === 'string' ? body.permission_key.trim() : '';
+      const enabled = Boolean(body.enabled);
+      const includeAdmin = body.include_admin === true;
+
+      if (!PERMISSION_BOOL_SET.has(permissionKey)) {
+        return jsonResponse(req, 400, { error: 'INVALID_PERMISSION_KEY', message: 'Unsupported tab permission key.' });
+      }
+
+      const targetRoles = includeAdmin ? ['admin', 'trainer', 'coach', 'client'] : ['trainer', 'coach', 'client'];
+      const { data: rows, error: rowsErr } = await adminClient
+        .from('role_permissions')
+        .select('*')
+        .in('role', targetRoles);
+
+      if (rowsErr || !rows) {
+        return jsonResponse(req, 400, { error: 'ROLE_PERM_READ_FAILED', message: rowsErr?.message || 'Unable to load role permissions.' });
+      }
+
+      const updatedRoles: string[] = [];
+      const skippedRoles: string[] = [];
+
+      for (const row of rows) {
+        const nextCoach = permissionKey === 'can_view_coach_mode' ? enabled : Boolean(row.can_view_coach_mode);
+        const nextClient = permissionKey === 'can_view_client_mode' ? enabled : Boolean(row.can_view_client_mode);
+        if (!nextCoach && !nextClient) {
+          skippedRoles.push(row.role);
+          continue;
+        }
+        const patch: Record<string, unknown> = { [permissionKey]: enabled };
+        if (!(nextCoach && nextClient)) {
+          patch.can_switch_view_mode = false;
+        } else if (permissionKey === 'can_switch_view_mode' && enabled) {
+          patch.can_switch_view_mode = true;
+        }
+        const { error: uErr } = await adminClient
+          .from('role_permissions')
+          .update(patch)
+          .eq('role', row.role);
+        if (uErr) {
+          skippedRoles.push(row.role);
+        } else {
+          updatedRoles.push(row.role);
+        }
+      }
+
+      await writeAudit('update_tab_visibility', null, permissionKey, {
+        permission_key: permissionKey,
+        enabled,
+        updated_roles: updatedRoles,
+        skipped_roles: skippedRoles,
+      });
+
+      return jsonResponse(req, 200, { ok: true, updatedRoles, skippedRoles });
     }
 
     if (action === 'invite_user') {
@@ -472,34 +627,111 @@ Deno.serve(async (req: Request) => {
       const id = typeof body.id === 'string' && UUID_RE.test(body.id) ? body.id : null;
       const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
       const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 500) : '';
+      const trainerName = typeof body.trainer_name === 'string' ? body.trainer_name.trim().slice(0, 120) : '';
+      const status = typeof body.status === 'string' && VALID_COHORT_STATUSES.has(body.status.trim())
+        ? body.status.trim()
+        : 'active';
+      const startDate = sanitizeDate(body.start_date);
+      const endDate = sanitizeDate(body.end_date);
       const unlocked = sanitizeSessions(body.unlocked_sessions) ?? [1];
+      const hasMemberIds = Array.isArray(body.member_ids);
+      const nextMembers = hasMemberIds
+        ? Array.from(new Set(body.member_ids.filter((m): m is string => typeof m === 'string' && UUID_RE.test(m))))
+        : [];
 
       if (!name) {
         return jsonResponse(req, 400, { error: 'INVALID_COHORT_NAME', message: 'Cohort name is required.' });
       }
+      if (startDate && endDate && endDate < startDate) {
+        return jsonResponse(req, 400, {
+          error: 'INVALID_DATE_RANGE',
+          message: 'End date cannot be earlier than start date.',
+        });
+      }
 
+      let savedCohort: Record<string, unknown> | null = null;
       if (id) {
         const { data: updated, error: cErr } = await adminClient
           .from('cohorts')
-          .update({ name, unlocked_sessions: unlocked, notes })
+          .update({
+            name,
+            unlocked_sessions: unlocked,
+            notes,
+            status,
+            start_date: startDate,
+            end_date: endDate,
+            trainer_name: trainerName,
+          })
           .eq('id', id)
           .select()
           .single();
-        if (cErr) return jsonResponse(req, 400, { error: 'COHORT_SAVE_FAILED', message: cErr.message });
-
-        await writeAudit('update_cohort', id, name, { unlocked_sessions: unlocked });
-        return jsonResponse(req, 200, { ok: true, cohort: updated });
+        if (cErr) {
+          if ((cErr as { code?: string }).code === '23505') {
+            return jsonResponse(req, 409, { error: 'COHORT_NAME_EXISTS', message: 'A cohort with this name already exists.' });
+          }
+          return jsonResponse(req, 400, { error: 'COHORT_SAVE_FAILED', message: cErr.message });
+        }
+        savedCohort = updated;
+      } else {
+        const { data: inserted, error: insErr } = await adminClient
+          .from('cohorts')
+          .insert({
+            name,
+            unlocked_sessions: unlocked,
+            notes,
+            status,
+            start_date: startDate,
+            end_date: endDate,
+            trainer_name: trainerName,
+            created_by: caller.id,
+          })
+          .select()
+          .single();
+        if (insErr) {
+          if ((insErr as { code?: string }).code === '23505') {
+            return jsonResponse(req, 409, { error: 'COHORT_NAME_EXISTS', message: 'A cohort with this name already exists.' });
+          }
+          return jsonResponse(req, 400, { error: 'COHORT_CREATE_FAILED', message: insErr.message });
+        }
+        savedCohort = inserted;
       }
 
-      const { data: inserted, error: insErr } = await adminClient
-        .from('cohorts')
-        .insert({ name, unlocked_sessions: unlocked, notes, created_by: caller.id })
-        .select()
-        .single();
-      if (insErr) return jsonResponse(req, 400, { error: 'COHORT_CREATE_FAILED', message: insErr.message });
+      const cohortId = String(savedCohort?.id || id || '');
+      let assignedCount = 0;
+      if (hasMemberIds && cohortId) {
+        const { data: currentRows } = await adminClient
+          .from('profiles')
+          .select('id')
+          .eq('cohort_id', cohortId);
+        const currentIds = (currentRows || []).map((r: { id: string }) => r.id);
+        const nextSet = new Set(nextMembers);
+        const toRemove = currentIds.filter((uid: string) => !nextSet.has(uid));
 
-      await writeAudit('create_cohort', inserted.id, name, { unlocked_sessions: unlocked });
-      return jsonResponse(req, 200, { ok: true, cohort: inserted });
+        if (toRemove.length > 0) {
+          await adminClient.from('profiles').update({ cohort_id: null }).in('id', toRemove);
+        }
+        if (nextMembers.length > 0) {
+          await adminClient.from('profiles').update({ cohort_id: cohortId }).in('id', nextMembers);
+        }
+        assignedCount = nextMembers.length;
+      } else if (cohortId) {
+        const { count } = await adminClient
+          .from('profiles')
+          .select('id', { count: 'exact', head: true })
+          .eq('cohort_id', cohortId);
+        assignedCount = count || 0;
+      }
+
+      await writeAudit(id ? 'update_cohort' : 'create_cohort', cohortId, name, {
+        unlocked_sessions: unlocked,
+        status,
+        trainer_name: trainerName,
+        start_date: startDate,
+        end_date: endDate,
+        member_count: assignedCount,
+      });
+
+      return jsonResponse(req, 200, { ok: true, cohort: savedCohort, member_count: assignedCount });
     }
 
     if (action === 'delete_cohort') {

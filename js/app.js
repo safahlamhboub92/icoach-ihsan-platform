@@ -16,9 +16,91 @@
     profile: null,
     unlockedSessions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
     role: 'coach',
+    permissions: null,
     hasVerifiedMfa: false,
     aal: 'aal1',
   };
+
+  const DEFAULT_ROLE_PERMS = {
+    admin: {
+      can_view_coach_mode: true,
+      can_view_client_mode: true,
+      can_switch_view_mode: true,
+      can_view_program_map: true,
+      can_view_companion: true,
+      can_view_security_backup: true,
+      can_view_progress_chart: true,
+      can_see_admin_in_progress: true,
+      can_export_print: true,
+    },
+    trainer: {
+      can_view_coach_mode: true,
+      can_view_client_mode: true,
+      can_switch_view_mode: true,
+      can_view_program_map: true,
+      can_view_companion: true,
+      can_view_security_backup: true,
+      can_view_progress_chart: true,
+      can_see_admin_in_progress: false,
+      can_export_print: true,
+    },
+    coach: {
+      can_view_coach_mode: true,
+      can_view_client_mode: true,
+      can_switch_view_mode: true,
+      can_view_program_map: true,
+      can_view_companion: true,
+      can_view_security_backup: true,
+      can_view_progress_chart: false,
+      can_see_admin_in_progress: false,
+      can_export_print: true,
+    },
+    client: {
+      can_view_coach_mode: false,
+      can_view_client_mode: true,
+      can_switch_view_mode: false,
+      can_view_program_map: true,
+      can_view_companion: false,
+      can_view_security_backup: false,
+      can_view_progress_chart: false,
+      can_see_admin_in_progress: false,
+      can_export_print: true,
+    },
+  };
+
+  function getDefaultPermissions(role) {
+    return Object.assign({}, DEFAULT_ROLE_PERMS[role] || DEFAULT_ROLE_PERMS.coach);
+  }
+
+  function hasPerm(key) {
+    if (accessCtx.mode !== 'supabase') return true;
+    const perms = accessCtx.permissions || getDefaultPermissions(accessCtx.role);
+    if (key === 'can_see_admin_in_progress' && accessCtx.role !== 'admin') return false;
+    return Boolean(perms[key]);
+  }
+
+  function enforceViewModeFromPermissions() {
+    if (accessCtx.mode !== 'supabase') return;
+    const allowCoach = hasPerm('can_view_coach_mode');
+    const allowClient = hasPerm('can_view_client_mode');
+    if (allowClient && !allowCoach) {
+      state.clientMode = true;
+    } else if (allowCoach && !allowClient) {
+      state.clientMode = false;
+    }
+    if (!hasPerm('can_view_companion')) {
+      companionOpen = false;
+    }
+    if (!hasPerm('can_view_program_map') && activeModal === 'map') {
+      activeModal = null;
+    }
+    if (!hasPerm('can_view_security_backup') && activeModal === 'security') {
+      activeModal = null;
+    }
+    if (accessCtx.role !== 'admin' && !hasPerm('can_view_progress_chart') && activeModal === 'trainer') {
+      activeModal = null;
+    }
+  }
 
   function refreshAdminUI() {
     if (activeView === 'admin' && accessCtx.mode === 'supabase' && accessCtx.role === 'admin') {
@@ -317,16 +399,18 @@
       return;
     }
 
-    const [curriculum, effectiveSessions, cloudProgress] = await Promise.all([
+    const [curriculum, effectiveSessions, cloudProgress, rolePerms] = await Promise.all([
       global.SupabaseClient.fetchCurriculum(),
       global.SupabaseClient.fetchEffectiveSessions(),
       global.SupabaseClient.loadCloudProgress().catch(() => null),
+      global.SupabaseClient.fetchMyRolePermissions(accessCtx.role).catch(() => null),
     ]);
 
     const unlocked = Array.isArray(effectiveSessions) && effectiveSessions.length > 0
       ? effectiveSessions
       : curriculum.fetchedSessionNums;
     accessCtx.unlockedSessions = unlocked;
+    accessCtx.permissions = rolePerms || getDefaultPermissions(accessCtx.role);
 
     // Prevent shared-browser cross-account local state leakage
     const defaults = global.Storage.getDefaultState();
@@ -338,10 +422,8 @@
     }
     state._sbUserId = profile.id;
 
-    // Role & Drip-Unlock UX constraints
-    if (accessCtx.role === 'client') {
-      state.clientMode = true;
-    }
+    // Role permissions & Drip-Unlock UX constraints
+    enforceViewModeFromPermissions();
     if (!unlocked.includes(Number(state.activeSession))) {
       state.activeSession = unlocked[0] || 1;
       state.activeModule = 1;
@@ -471,7 +553,7 @@
         <div class="header-controls">
           ${roleChip}
           ${isSb && accessCtx.role === 'admin' ? `<button type="button" data-action="toggleAdminView" class="hdr-btn-gold">${isAdminConsole ? '📚 ' + (ar ? 'عرض الدورة' : 'Course View') : '🛡️ ' + (ar ? 'لوحة الإدارة' : 'Admin Console')}</button>` : ''}
-          ${isSb && (accessCtx.role === 'admin' || accessCtx.role === 'trainer') ? `<button type="button" data-action="openModal" data-arg="trainer" class="hdr-btn">📊 ${ar ? 'تقدم الدفعات' : 'Cohorts'}</button>` : ''}
+          ${isSb && (accessCtx.role === 'admin' || hasPerm('can_view_progress_chart')) ? `<button type="button" data-action="openModal" data-arg="trainer" class="hdr-btn">📊 ${ar ? 'تقدم الدفعات' : 'Cohorts'}</button>` : ''}
 
           ${!isAdminConsole ? `
           <select class="hdr-select" data-change-action="selectSession" aria-label="Session Switcher">
@@ -481,15 +563,17 @@
             }).join('')}
           </select>
 
-          <button type="button" data-action="openModal" data-arg="map" class="hdr-btn">🗺️ ${ui.programMapBtn}</button>
-          ${accessCtx.role !== 'client' ? `
+          ${hasPerm('can_view_program_map') ? `<button type="button" data-action="openModal" data-arg="map" class="hdr-btn">🗺️ ${ui.programMapBtn}</button>` : ''}
+          ${(hasPerm('can_view_coach_mode') && hasPerm('can_view_client_mode') && hasPerm('can_switch_view_mode')) ? `
             <button type="button" data-action="toggleClientMode" title="${ui.clientModeHint}" class="hdr-btn ${state.clientMode ? 'is-active' : ''}">
               ${state.clientMode ? '👁️ ' + ui.clientMode : '🎓 ' + ui.coachMode}
             </button>
-          ` : `<span class="user-role-chip">👁️ ${ui.clientMode}</span>`}
-          <button type="button" data-action="openCompanion" class="hdr-btn">🧭 ${ui.companionBtn}</button>
+          ` : ((hasPerm('can_view_client_mode') && !hasPerm('can_view_coach_mode'))
+            ? `<span class="user-role-chip">👁️ ${ui.clientMode}</span>`
+            : '')}
+          ${hasPerm('can_view_companion') ? `<button type="button" data-action="openCompanion" class="hdr-btn">🧭 ${ui.companionBtn}</button>` : ''}
           ` : ''}
-          <button type="button" data-action="openModal" data-arg="security" class="hdr-btn">🔐 ${ui.securityBtn}</button>
+          ${hasPerm('can_view_security_backup') ? `<button type="button" data-action="openModal" data-arg="security" class="hdr-btn">🔐 ${ui.securityBtn}</button>` : ''}
           ${!isAdminConsole ? `<button type="button" data-action="toggleSound" class="hdr-btn">${state.soundEnabled ? '🔔' : '🔕'}</button>
 
           <div class="progress-pill">
@@ -581,17 +665,17 @@
 
   function renderModalAndDrawer() {
     const modalRoot = document.getElementById('modal-root');
-    if (activeModal === 'map') {
+    if (activeModal === 'map' && hasPerm('can_view_program_map')) {
       modalRoot.innerHTML = global.CompanionUI.renderProgramMapModal(DATA, state, accessCtx);
       modalRoot.classList.remove('hidden');
-    } else if (activeModal === 'security') {
+    } else if (activeModal === 'security' && hasPerm('can_view_security_backup')) {
       modalRoot.innerHTML = global.CompanionUI.renderSecurityModal(DATA, state);
       modalRoot.classList.remove('hidden');
     } else if (activeModal === 'admin' && accessCtx.mode === 'supabase' && accessCtx.role === 'admin') {
       modalRoot.innerHTML = global.AdminPanelUI.renderAdminModal(DATA, state, accessCtx);
       modalRoot.classList.remove('hidden');
-    } else if (activeModal === 'trainer' && accessCtx.mode === 'supabase' && (accessCtx.role === 'admin' || accessCtx.role === 'trainer')) {
-      modalRoot.innerHTML = global.AdminPanelUI.renderTrainerModal(DATA, state);
+    } else if (activeModal === 'trainer' && accessCtx.mode === 'supabase' && (accessCtx.role === 'admin' || hasPerm('can_view_progress_chart'))) {
+      modalRoot.innerHTML = global.AdminPanelUI.renderTrainerModal(DATA, state, accessCtx);
       modalRoot.classList.remove('hidden');
     } else if (activeModal === 'account' && accessCtx.mode === 'supabase' && accessCtx.profile) {
       modalRoot.innerHTML = global.AdminPanelUI.renderAccountModal(DATA, state, accessCtx);
@@ -602,7 +686,7 @@
     }
 
     const drawer = document.getElementById('companion-drawer');
-    if (companionOpen) {
+    if (companionOpen && hasPerm('can_view_companion')) {
       drawer.innerHTML = global.CompanionUI.renderCompanionDrawer(DATA, state, questionIndex);
       drawer.classList.remove('hidden');
     } else {
@@ -954,7 +1038,7 @@
       activeView = 'course';
       companionOpen = false;
       gateMfaEnrollDraft = null;
-      accessCtx = { mode: 'supabase', profile: null, unlockedSessions: [1], role: 'coach', hasVerifiedMfa: false, aal: 'aal1' };
+      accessCtx = { mode: 'supabase', profile: null, unlockedSessions: [1], role: 'coach', permissions: null, hasVerifiedMfa: false, aal: 'aal1' };
       await global.SupabaseClient.signOut();
       renderModalAndDrawer();
       renderSupabaseLoginGate('', state.lang === 'ar' ? 'تم تسجيل الخروج بأمان.' : 'Signed out safely.');
@@ -1006,8 +1090,8 @@
       renderApp();
     },
     toggleClientMode: () => {
-      if (accessCtx.role === 'client') {
-        showToast(state.lang === 'ar' ? 'حساب العميل يعمل في وضع العميل دائماً' : 'Client accounts stay in Client View');
+      if (!(hasPerm('can_view_coach_mode') && hasPerm('can_view_client_mode') && hasPerm('can_switch_view_mode'))) {
+        showToast(state.lang === 'ar' ? 'التبديل بين الوضعين غير متاح لهذا الدور' : 'Switching view modes is restricted for this role');
         return;
       }
       state.clientMode = !state.clientMode;
@@ -1046,10 +1130,22 @@
         }
         return;
       }
+      if (arg === 'map' && !hasPerm('can_view_program_map')) {
+        showToast(state.lang === 'ar' ? 'هذا التبويب مخفي لهذا الدور' : 'This tab is hidden for your role');
+        return;
+      }
+      if (arg === 'security' && !hasPerm('can_view_security_backup')) {
+        showToast(state.lang === 'ar' ? 'هذا التبويب مخفي لهذا الدور' : 'This tab is hidden for your role');
+        return;
+      }
+      if (arg === 'trainer' && !(accessCtx.role === 'admin' || hasPerm('can_view_progress_chart'))) {
+        showToast(state.lang === 'ar' ? 'مخطط التقدم غير متاح لهذا الدور' : 'Progress chart is hidden for your role');
+        return;
+      }
       activeModal = arg;
       renderModalAndDrawer();
       if (arg === 'trainer') {
-        global.AdminPanelUI.loadTrainerOverview().then(() => { if (activeModal === 'trainer') renderModalAndDrawer(); });
+        global.AdminPanelUI.loadTrainerOverview(accessCtx.role).then(() => { if (activeModal === 'trainer') renderModalAndDrawer(); });
       }
     },
     adminCopyBookmarkUrl: () => {
@@ -1162,6 +1258,10 @@
           id: c.id,
           name: c.name,
           notes: c.notes || '',
+          trainer_name: c.trainer_name || '',
+          status: c.status || 'active',
+          start_date: c.start_date || null,
+          end_date: c.end_date || null,
           unlocked_sessions: nextArr,
         });
         as.notice = state.lang === 'ar' ? `تم تحديث الدفعة: ${nextArr.length}/10 مفتوحة.` : `Cohort updated: ${nextArr.length}/10 sessions unlocked.`;
@@ -1184,6 +1284,10 @@
           id: c.id,
           name: c.name,
           notes: c.notes || '',
+          trainer_name: c.trainer_name || '',
+          status: c.status || 'active',
+          start_date: c.start_date || null,
+          end_date: c.end_date || null,
           unlocked_sessions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
         });
         as.notice = state.lang === 'ar' ? 'تم فتح المحاضرات الـ 10 للدفعة.' : 'All 10 sessions unlocked for cohort.';
@@ -1211,7 +1315,106 @@
       global.AdminPanelUI.loadAdminOverview().then(() => refreshAdminUI());
     },
     trainerRefresh: () => {
-      global.AdminPanelUI.loadTrainerOverview().then(() => renderModalAndDrawer());
+      global.AdminPanelUI.loadTrainerOverview(accessCtx.role).then(() => renderModalAndDrawer());
+    },
+    adminToggleRolePerm: async (role, permKey) => {
+      const as = global.AdminPanelUI.state;
+      const curRow = global.AdminPanelUI.getRolePermissionRow(role);
+      const nextVal = !Boolean(curRow[permKey]);
+      const nextCoach = permKey === 'can_view_coach_mode' ? nextVal : Boolean(curRow.can_view_coach_mode);
+      const nextClient = permKey === 'can_view_client_mode' ? nextVal : Boolean(curRow.can_view_client_mode);
+      if (!nextCoach && !nextClient) {
+        as.error = state.lang === 'ar'
+          ? 'لا يمكن إخفاء وضع الكوتش ووضع العميل معاً؛ يجب إبقاء وضع واحد على الأقل.'
+          : 'At least one view mode (Coach View or Client View) must remain visible.';
+        refreshAdminUI();
+        return;
+      }
+      as.error = ''; as.notice = ''; as.loading = true;
+      refreshAdminUI();
+      try {
+        const res = await global.SupabaseClient.callAdminApi('update_role_permissions', {
+          role,
+          [permKey]: nextVal,
+        });
+        if (role === accessCtx.role && res && res.rolePermission) {
+          accessCtx.permissions = res.rolePermission;
+          enforceViewModeFromPermissions();
+        }
+        as.notice = state.lang === 'ar' ? 'تم تحديث صلاحية العرض بنجاح.' : 'Tab visibility updated.';
+        await global.AdminPanelUI.loadAdminOverview();
+      } catch (e) {
+        as.error = e.message || 'Permission update failed.';
+      } finally {
+        as.loading = false;
+        refreshAdminUI();
+      }
+    },
+    adminBulkToggleTab: async (permKey, enableFlag) => {
+      const as = global.AdminPanelUI.state;
+      const enabled = String(enableFlag) === '1';
+      as.error = ''; as.notice = ''; as.loading = true;
+      refreshAdminUI();
+      try {
+        const res = await global.SupabaseClient.callAdminApi('bulk_toggle_tab', {
+          permission_key: permKey,
+          enabled,
+          include_admin: false,
+        });
+        const skipped = (res && Array.isArray(res.skippedRoles)) ? res.skippedRoles : [];
+        if (skipped.length > 0) {
+          const names = skipped.map((r) => global.AdminPanelUI.roleLabel(r, state.lang === 'ar')).join(', ');
+          as.notice = state.lang === 'ar'
+            ? `تم التحديث (تم تخطي: ${names} للحفاظ على وضع عرض واحد على الأقل).`
+            : `Updated (skipped ${names} to keep at least one view mode enabled).`;
+        } else {
+          as.notice = state.lang === 'ar' ? 'تم تحديث ظهور التبويب لغير المديرين.' : 'Tab visibility updated for all non-admin roles.';
+        }
+        await global.AdminPanelUI.loadAdminOverview();
+      } catch (e) {
+        as.error = e.message || 'Bulk toggle failed.';
+      } finally {
+        as.loading = false;
+        refreshAdminUI();
+      }
+    },
+    adminToggleRoleDefaultSession: (role, sessNum) => {
+      const as = global.AdminPanelUI.state;
+      if (!as.rolePermDrafts[role]) {
+        const row = global.AdminPanelUI.getRolePermissionRow(role);
+        as.rolePermDrafts[role] = {
+          use_cohort_sessions: Boolean(row.use_cohort_sessions),
+          default_sessions: Array.isArray(row.default_sessions) ? [...row.default_sessions].map(Number) : [1],
+        };
+      }
+      as.rolePermDrafts[role].default_sessions = global.AdminPanelUI.toggleInArray(
+        as.rolePermDrafts[role].default_sessions,
+        sessNum
+      );
+      refreshAdminUI();
+    },
+    adminSaveRoleDefaults: async (role) => {
+      const as = global.AdminPanelUI.state;
+      const dr = as.rolePermDrafts[role];
+      if (!dr) return;
+      as.error = ''; as.notice = ''; as.loading = true;
+      refreshAdminUI();
+      try {
+        await global.SupabaseClient.callAdminApi('update_role_permissions', {
+          role,
+          use_cohort_sessions: Boolean(dr.use_cohort_sessions),
+          default_sessions: dr.default_sessions,
+        });
+        as.notice = state.lang === 'ar'
+          ? `تم حفظ افتراضيات دور «${global.AdminPanelUI.roleLabel(role, true)}».`
+          : `Saved defaults for ${global.AdminPanelUI.roleLabel(role, false)}.`;
+        await global.AdminPanelUI.loadAdminOverview();
+      } catch (e) {
+        as.error = e.message || 'Failed to save role defaults.';
+      } finally {
+        as.loading = false;
+        refreshAdminUI();
+      }
     },
     adminSwitchTab: (arg) => {
       global.AdminPanelUI.state.tab = arg;
@@ -1245,9 +1448,94 @@
         '1-3': [1, 2, 3],
         '1-6': [1, 2, 3, 4, 5, 6],
         '1-10': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        'client': [4, 6, 8],
+        'clear': [],
       };
-      global.AdminPanelUI.state.cohortDraft.unlocked_sessions = map[arg] || [1];
+      global.AdminPanelUI.state.cohortDraft.unlocked_sessions = map[arg] ? [...map[arg]] : [1];
       refreshAdminUI();
+    },
+    adminToggleCohortDrawer: () => {
+      const as = global.AdminPanelUI.state;
+      as.cohortError = '';
+      if (as.cohortFormOpen || as.editingCohortId) {
+        as.cohortFormOpen = false;
+        as.editingCohortId = null;
+        as.cohortDraft = global.AdminPanelUI.makeEmptyCohortDraft();
+        as.cohortMemberSearch = '';
+      } else {
+        as.cohortFormOpen = true;
+        as.editingCohortId = null;
+        as.cohortDraft = global.AdminPanelUI.makeEmptyCohortDraft();
+      }
+      refreshAdminUI();
+    },
+    adminSetCohortStatusFilter: (arg) => {
+      global.AdminPanelUI.state.cohortFilterStatus = arg || 'active';
+      refreshAdminUI();
+    },
+    adminToggleCohortMember: (userId) => {
+      const cd = global.AdminPanelUI.state.cohortDraft;
+      cd.member_ids = global.AdminPanelUI.toggleStringInArray(cd.member_ids || [], userId);
+      refreshAdminUI();
+    },
+    adminCohortSelectUnassigned: () => {
+      const as = global.AdminPanelUI.state;
+      const unassigned = as.users.filter((u) => u.role !== 'admin' && !u.cohort_id).map((u) => u.id);
+      const merged = new Set([...(as.cohortDraft.member_ids || []), ...unassigned]);
+      as.cohortDraft.member_ids = Array.from(merged);
+      refreshAdminUI();
+    },
+    adminCohortClearMembers: () => {
+      global.AdminPanelUI.state.cohortDraft.member_ids = [];
+      refreshAdminUI();
+    },
+    adminDuplicateCohort: (cohortId) => {
+      const as = global.AdminPanelUI.state;
+      const c = as.cohorts.find((x) => x.id === cohortId);
+      if (!c) return;
+      as.editingCohortId = null;
+      as.cohortFormOpen = true;
+      as.cohortError = '';
+      as.cohortDraft = {
+        name: `${c.name} (${state.lang === 'ar' ? 'نسخة' : 'Copy'})`,
+        notes: c.notes || '',
+        trainer_name: c.trainer_name || '',
+        status: 'active',
+        start_date: c.start_date || '',
+        end_date: c.end_date || '',
+        unlocked_sessions: Array.isArray(c.unlocked_sessions) ? [...c.unlocked_sessions] : [1],
+        member_ids: [],
+      };
+      refreshAdminUI();
+    },
+    adminToggleCohortArchive: async (cohortId) => {
+      const as = global.AdminPanelUI.state;
+      const c = as.cohorts.find((x) => x.id === cohortId);
+      if (!c) return;
+      const nextStatus = c.status === 'archived' ? 'active' : 'archived';
+      as.error = ''; as.notice = ''; as.loading = true;
+      refreshAdminUI();
+      try {
+        await global.SupabaseClient.callAdminApi('upsert_cohort', {
+          id: c.id,
+          name: c.name,
+          notes: c.notes || '',
+          trainer_name: c.trainer_name || '',
+          status: nextStatus,
+          start_date: c.start_date || null,
+          end_date: c.end_date || null,
+          unlocked_sessions: Array.isArray(c.unlocked_sessions) ? c.unlocked_sessions : [1],
+        });
+        as.notice = nextStatus === 'archived'
+          ? (state.lang === 'ar' ? 'تمت أرشفة الدفعة.' : 'Cohort archived.')
+          : (state.lang === 'ar' ? 'تمت استعادة الدفعة.' : 'Cohort restored.');
+        await global.AdminPanelUI.loadAdminOverview();
+      } catch (e) {
+        as.error = e.message || 'Archive toggle failed.';
+      } finally {
+        as.loading = false;
+        refreshAdminUI();
+      }
     },
     adminSubmitInvite: async () => {
       const as = global.AdminPanelUI.state;
@@ -1366,37 +1654,70 @@
       const c = as.cohorts.find((x) => x.id === cohortId);
       if (!c) return;
       as.editingCohortId = c.id;
+      as.cohortFormOpen = true;
+      as.cohortError = '';
+      as.cohortMemberSearch = '';
+      const currentMembers = as.users.filter((u) => u.cohort_id === c.id).map((u) => u.id);
       as.cohortDraft = {
         name: c.name || '',
         notes: c.notes || '',
+        trainer_name: c.trainer_name || '',
+        status: c.status || 'active',
+        start_date: c.start_date || '',
+        end_date: c.end_date || '',
         unlocked_sessions: Array.isArray(c.unlocked_sessions) ? [...c.unlocked_sessions] : [1],
+        member_ids: currentMembers,
       };
       refreshAdminUI();
     },
     adminResetCohortForm: () => {
       const as = global.AdminPanelUI.state;
       as.editingCohortId = null;
-      as.cohortDraft = { name: '', notes: '', unlocked_sessions: [1] };
+      as.cohortFormOpen = false;
+      as.cohortError = '';
+      as.cohortMemberSearch = '';
+      as.cohortDraft = global.AdminPanelUI.makeEmptyCohortDraft();
       refreshAdminUI();
     },
     adminSaveCohort: async () => {
       const as = global.AdminPanelUI.state;
       const cd = as.cohortDraft;
-      as.error = ''; as.notice = ''; as.loading = true;
+      as.error = ''; as.notice = ''; as.cohortError = '';
+      if (!(cd.name || '').trim()) {
+        as.cohortError = state.lang === 'ar' ? 'اسم الدفعة مطلوب.' : 'Cohort name is required.';
+        refreshAdminUI();
+        return;
+      }
+      if (cd.start_date && cd.end_date && cd.end_date < cd.start_date) {
+        as.cohortError = state.lang === 'ar'
+          ? 'تاريخ النهاية يجب أن يكون بعد أو يساوي تاريخ البداية.'
+          : 'End date cannot be earlier than start date.';
+        refreshAdminUI();
+        return;
+      }
+      as.loading = true;
       refreshAdminUI();
       try {
         await global.SupabaseClient.callAdminApi('upsert_cohort', {
           id: as.editingCohortId || undefined,
-          name: cd.name,
-          notes: cd.notes,
-          unlocked_sessions: cd.unlocked_sessions,
+          name: cd.name.trim(),
+          notes: cd.notes || '',
+          trainer_name: cd.trainer_name || '',
+          status: cd.status || 'active',
+          start_date: cd.start_date || null,
+          end_date: cd.end_date || null,
+          unlocked_sessions: Array.isArray(cd.unlocked_sessions) ? cd.unlocked_sessions : [1],
+          member_ids: Array.isArray(cd.member_ids) ? cd.member_ids : [],
         });
         as.editingCohortId = null;
-        as.cohortDraft = { name: '', notes: '', unlocked_sessions: [1] };
-        as.notice = state.lang === 'ar' ? 'تم حفظ الدفعة وجدول الفتح.' : 'Cohort saved.';
+        as.cohortFormOpen = false;
+        as.cohortMemberSearch = '';
+        as.cohortDraft = global.AdminPanelUI.makeEmptyCohortDraft();
+        as.notice = state.lang === 'ar' ? 'تم حفظ الدفعة والأعضاء بنجاح.' : 'Cohort and member assignments saved.';
         await global.AdminPanelUI.loadAdminOverview();
       } catch (e) {
-        as.error = e.message || 'Cohort save failed.';
+        as.cohortError = e.message || 'Cohort save failed.';
+        as.error = as.cohortError;
       } finally {
         as.loading = false;
         refreshAdminUI();
@@ -1463,7 +1784,14 @@
       refreshAdminUI();
     },
     closeModal: () => { activeModal = null; renderModalAndDrawer(); },
-    openCompanion: () => { companionOpen = true; renderModalAndDrawer(); },
+    openCompanion: () => {
+      if (!hasPerm('can_view_companion')) {
+        showToast(state.lang === 'ar' ? 'رفيق الجلسة مخفي لهذا الدور' : 'Session Companion is hidden for your role');
+        return;
+      }
+      companionOpen = true;
+      renderModalAndDrawer();
+    },
     closeCompanion: () => { companionOpen = false; renderModalAndDrawer(); },
     setCompanionTab: (arg) => { state.companionTab = arg; renderModalAndDrawer(); },
     togglePinQuestion: (arg) => {
@@ -1486,7 +1814,13 @@
       copyText(txt || '-');
     },
     clearPinnedPlan: () => { state.pinnedQuestions = []; persist(); renderModalAndDrawer(); },
-    printPage: () => window.print(),
+    printPage: () => {
+      if (!hasPerm('can_export_print')) {
+        showToast(state.lang === 'ar' ? 'الطباعة والتصدير غير متاحة لهذا الدور' : 'Print/export is disabled for your role');
+        return;
+      }
+      window.print();
+    },
     copyRawText: (arg) => copyText(arg),
 
     // Backup & Wipe
@@ -1838,6 +2172,18 @@
     else if (act === 'adminInviteField') { global.AdminPanelUI.state.inviteDraft[arg] = val; }
     else if (act === 'adminEditField' && global.AdminPanelUI.state.editDraft) { global.AdminPanelUI.state.editDraft[arg] = val; }
     else if (act === 'adminCohortField') { global.AdminPanelUI.state.cohortDraft[arg] = val; }
+    else if (act === 'adminSearchCohorts') {
+      global.AdminPanelUI.state.cohortSearch = val;
+      refreshAdminUI();
+      const inp = document.querySelector('[data-input-action="adminSearchCohorts"]');
+      if (inp) { inp.focus(); inp.setSelectionRange(val.length, val.length); }
+    }
+    else if (act === 'adminSearchCohortMembers') {
+      global.AdminPanelUI.state.cohortMemberSearch = val;
+      refreshAdminUI();
+      const inp = document.querySelector('[data-input-action="adminSearchCohortMembers"]');
+      if (inp) { inp.focus(); inp.setSelectionRange(val.length, val.length); }
+    }
     else if (act === 'adminSearchUsers') {
       global.AdminPanelUI.state.searchQuery = val;
       refreshAdminUI();
@@ -1879,6 +2225,23 @@
     else if (act === 'adminEditCheck' && global.AdminPanelUI.state.editDraft) { global.AdminPanelUI.state.editDraft[arg] = Boolean(el.checked); refreshAdminUI(); }
     else if (act === 'adminStatusFilter') { global.AdminPanelUI.state.statusFilter = el.value; refreshAdminUI(); }
     else if (act === 'adminCohortFilter') { global.AdminPanelUI.state.cohortFilter = el.value; refreshAdminUI(); }
+    else if (act === 'adminCohortField') { global.AdminPanelUI.state.cohortDraft[arg] = el.value; }
+    else if (act === 'adminRolePermCohortToggle') {
+      const as = global.AdminPanelUI.state;
+      if (!as.rolePermDrafts[arg]) {
+        const row = global.AdminPanelUI.getRolePermissionRow(arg);
+        as.rolePermDrafts[arg] = {
+          use_cohort_sessions: Boolean(row.use_cohort_sessions),
+          default_sessions: Array.isArray(row.default_sessions) ? [...row.default_sessions].map(Number) : [1],
+        };
+      }
+      as.rolePermDrafts[arg].use_cohort_sessions = Boolean(el.checked);
+      refreshAdminUI();
+    }
+    else if (act === 'trainerCohortFilter') {
+      global.AdminPanelUI.state.trainerCohortFilter = el.value || 'all';
+      renderModalAndDrawer();
+    }
     else if (act === 'adminQuickRole') {
       const as = global.AdminPanelUI.state;
       as.error = ''; as.notice = ''; as.loading = true;

@@ -273,7 +273,15 @@
     const sess = await ensureFreshSession();
     if (!sess || !sess.user || !sess.user.id) return null;
     const rows = await authedFetch(
-      `/rest/v1/profiles?id=eq.${encodeURIComponent(sess.user.id)}&select=id,email,full_name,role,status,cohort_id,unlocked_sessions_override,require_mfa,cohorts(id,name,unlocked_sessions)`,
+      `/rest/v1/profiles?id=eq.${encodeURIComponent(sess.user.id)}&select=id,email,full_name,role,status,cohort_id,unlocked_sessions_override,require_mfa,cohorts(id,name,unlocked_sessions,status,start_date,end_date,trainer_name)`,
+    );
+    return Array.isArray(rows) && rows[0] ? rows[0] : null;
+  }
+
+  async function fetchMyRolePermissions(role) {
+    if (!role) return null;
+    const rows = await authedFetch(
+      `/rest/v1/role_permissions?role=eq.${encodeURIComponent(role)}&select=*`,
     );
     return Array.isArray(rows) && rows[0] ? rows[0] : null;
   }
@@ -335,11 +343,14 @@
     return true;
   }
 
-  async function fetchTrainerCohortProgress() {
+  async function fetchTrainerCohortProgress(viewerRole) {
+    const profileQuery = viewerRole === 'admin'
+      ? '/rest/v1/profiles?select=id,email,full_name,role,status,cohort_id,last_sign_in_at&order=created_at.asc'
+      : '/rest/v1/profiles?role=neq.admin&select=id,email,full_name,role,status,cohort_id,last_sign_in_at&order=created_at.asc';
     const [profiles, summaries, cohorts] = await Promise.all([
-      authedFetch('/rest/v1/profiles?select=id,email,full_name,role,status,cohort_id,last_sign_in_at&order=created_at.asc'),
+      authedFetch(profileQuery),
       authedFetch('/rest/v1/cohort_progress_summary?select=user_id,cohort_id,completed_sessions,completion_pct,answers_count,streak_days,last_active_at'),
-      authedFetch('/rest/v1/cohorts?select=id,name,unlocked_sessions&order=created_at.asc'),
+      authedFetch('/rest/v1/cohorts?select=id,name,unlocked_sessions,status,trainer_name&order=created_at.asc'),
     ]);
     return {
       profiles: Array.isArray(profiles) ? profiles : [],
@@ -375,6 +386,7 @@
     challengeAndVerifyTotp,
     unenrollFactor,
     fetchMyProfile,
+    fetchMyRolePermissions,
     fetchEffectiveSessions,
     fetchCurriculum,
     loadCloudProgress,

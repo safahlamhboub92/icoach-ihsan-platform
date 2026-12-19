@@ -192,11 +192,10 @@
 
   async function sendPasswordReset(email) {
     const redirectTo = `${window.location.origin}${window.location.pathname}`;
-    return apiFetch('/auth/v1/recover', {
+    return apiFetch(`/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
       method: 'POST',
       body: {
         email: String(email || '').trim(),
-        redirect_to: redirectTo,
       },
     });
   }

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <title>i Coach | Vault Passphrase Rotator</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #FAF8F4; color: #1E2C32; margin: 0; padding: 24px; }
+    .card { max-width: 640px; margin: 0 auto; background: #FFFFFF; border: 1px solid #EAE4D8; border-radius: 20px; padding: 28px; box-shadow: 0 8px 24px rgba(30,44,50,0.08); }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    p { color: #52646D; font-size: 14px; line-height: 1.6; }
+    label { display: block; font-weight: 700; font-size: 13px; margin: 16px 0 6px; }
+    input[type="file"], input[type="password"], input[type="text"] { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #EAE4D8; border-radius: 10px; font-size: 14px; background: #FAF8F4; }
+    button { margin-top: 20px; padding: 12px 20px; border: 0; border-radius: 12px; background: #1E2C32; color: #E5C985; font-weight: 700; font-size: 14px; cursor: pointer; }
+    button:hover { background: #2F3E46; }
+    .status { margin-top: 16px; padding: 12px; border-radius: 10px; font-size: 13px; font-weight: 600; display: none; }
+    .ok { display: block; background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; }
+    .err { display: block; background: #FFF1F2; color: #9F1239; border: 1px solid #FECDD3; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>i Coach | Cohort Passphrase Rotator</h1>
+    <p>Rotate the AES-256-GCM passphrase on <code>data/vault.enc.js</code> locally in your browser without Node.js or Python. Nothing leaves your computer.</p>
+
+    <label for="vaultFile">1. Select existing <code>data/vault.enc.js</code></label>
+    <input id="vaultFile" type="file" accept=".js,.json" />
+
+    <label for="oldPass">2. Current Passphrase</label>
+    <input id="oldPass" type="password" placeholder="e.g., IhsanCoach2026" />
+
+    <label for="newPass">3. New Cohort Passphrase (min 8 chars)</label>
+    <input id="newPass" type="password" placeholder="Enter strong new passphrase" />
+
+    <button id="rotateBtn" type="button">Decrypt, Re-Encrypt & Download vault.enc.js</button>
+    <div id="status" class="status"></div>
+  </div>
+  <script defer src="rotate-passphrase.js"></script>
+</body>
+</html>

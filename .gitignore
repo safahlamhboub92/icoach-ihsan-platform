@@ -1,0 +1,13 @@
+# Plaintext course curriculum source & legacy encrypted vault (Supabase RLS serves curriculum)
+private-src/
+data/vault.enc.js
+
+# Local environment & tooling artifacts
+.env
+.env.*
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+*.log

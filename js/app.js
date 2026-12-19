@@ -1,0 +1,1660 @@
+(function (global) {
+  'use strict';
+
+  let DATA = null;
+  let state = global.Storage.loadState();
+  let questionIndex = [];
+  let activeModal = null; // null | 'map' | 'security' | 'admin' | 'trainer'
+  let companionOpen = false;
+  let toastTimer = null;
+  let cloudSyncTimer = null;
+  let gateMfaEnrollDraft = null;
+  let accessCtx = {
+    mode: 'vault', // 'vault' | 'supabase'
+    profile: null,
+    unlockedSessions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    role: 'coach',
+    hasVerifiedMfa: false,
+    aal: 'aal1',
+  };
+
+  // Leak-free timer handles
+  const timers = { triad: null, med: null, breath: null, silence: null, allow: null };
+
+  function clearAllTimers() {
+    Object.keys(timers).forEach((k) => {
+      if (timers[k]) {
+        clearInterval(timers[k]);
+        timers[k] = null;
+      }
+    });
+    state.s3TriadRunning = false;
+    state.s7MedRunning = false;
+    state.s7BreathRunning = false;
+    state.s7SilenceRunning = false;
+    state.s8LetRunning = false;
+  }
+
+  function isSessionUnlocked(sid) {
+    if (accessCtx.mode !== 'supabase') return true;
+    return accessCtx.unlockedSessions.includes(Number(sid));
+  }
+
+  function getActiveLangForGate() {
+    return state && state.lang === 'en' ? 'en' : 'ar';
+  }
+
+  function buildProgressSummary() {
+    if (!DATA || !DATA.sessionModules) {
+      return { completed_sessions: [], completion_pct: 0, answers_count: 0, streak_days: 0 };
+    }
+    const unlocked = accessCtx.unlockedSessions || [1];
+    const completedSessions = [];
+    let totalMods = 0;
+    let doneMods = 0;
+    unlocked.forEach((sid) => {
+      const mods = (DATA.sessionModules[String(sid)] && DATA.sessionModules[String(sid)].ar) || [];
+      if (!mods.length) return;
+      totalMods += mods.length;
+      let sessDone = 0;
+      mods.forEach((m) => {
+        if (state.completedModules && state.completedModules[`${sid}-${m.id}`]) {
+          doneMods += 1;
+          sessDone += 1;
+        }
+      });
+      if (sessDone === mods.length) completedSessions.push(Number(sid));
+    });
+    const pct = totalMods > 0 ? Math.min(100, Math.round((doneMods / totalMods) * 100)) : 0;
+    let answersCount = 0;
+    answersCount += Object.keys(state.boundaryAnswers || {}).length;
+    answersCount += Object.keys(state.reframingAnswers || {}).length;
+    answersCount += Object.keys(state.classifierAnswers || {}).length;
+    answersCount += Object.keys(state.s2HatQuiz || {}).length;
+    answersCount += Object.keys(state.s10CaseAnswers || {}).length;
+    answersCount += (state.pinnedQuestions || []).length;
+    if ((state.s7ReflectNote || '').trim()) answersCount += 1;
+    if ((state.s9IntentionNote || '').trim()) answersCount += 1;
+    const matrixCount = Object.values(state.s9Matrix || {}).filter(Boolean).length;
+    answersCount += matrixCount;
+    const streakDays = Math.min(7, Math.ceil(matrixCount / 3));
+    return {
+      completed_sessions: completedSessions,
+      completion_pct: pct,
+      answers_count: answersCount,
+      streak_days: streakDays,
+    };
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+    } else {
+      fallbackCopy(text);
+    }
+    if (DATA) showToast(DATA.ui[state.lang].copied);
+  }
+
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  function persist() {
+    global.Storage.saveState(state);
+    if (accessCtx.mode === 'supabase' && accessCtx.profile && accessCtx.profile.status === 'active') {
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = setTimeout(() => {
+        global.SupabaseClient.saveCloudProgress(state, buildProgressSummary()).catch(() => {});
+      }, 900);
+    }
+  }
+
+  function applyDirectionAndMode() {
+    document.documentElement.lang = state.lang;
+    document.documentElement.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
+    document.body.classList.toggle('client-mode', Boolean(state.clientMode));
+  }
+
+  // -------------------------------------------------------------------------
+  // Passphrase Vault Gate & Supabase Auth / Invite / MFA Gates
+  // -------------------------------------------------------------------------
+  let currentGateScreen = 'vault'; // 'vault' | 'login' | 'set_password' | 'mfa' | 'suspended'
+  let gateLastArgs = {};
+
+  function showGateHTML(innerHtml) {
+    const gate = document.getElementById('gate-overlay');
+    gate.innerHTML = innerHtml;
+    gate.classList.remove('hidden');
+  }
+
+  function renderSupabaseLoginGate(errorMsg, noticeMsg) {
+    currentGateScreen = 'login';
+    gateLastArgs = { errorMsg: errorMsg || '', noticeMsg: noticeMsg || '' };
+    const isAr = getActiveLangForGate() === 'ar';
+    const esc = global.Security.escapeHTML;
+    showGateHTML(`
+      <div class="modal-panel stack-md" style="max-width:460px;text-align:center;">
+        <div style="width:68px;height:58px;margin:0 auto;">${global.SvgDiagrams.getBrandLogoSVG()}</div>
+        <h1 id="gate-title" class="h2">🔐 ${isAr ? 'تسجيل الدخول — i Coach | Ihsan Coach' : 'Sign In — i Coach | Ihsan Coach'}</h1>
+        <p class="muted small" style="margin:0;">${isAr
+          ? 'الوصول مقتصر على الحسابات المدعوة فقط. يتم التحقق من صلاحياتك والمحاضرات المفتوحة عبر الخادم.'
+          : 'Invite-only access. Your RBAC role and cohort sessions are verified server-side via Supabase Auth.'}</p>
+        <div class="stack-sm" style="text-align:start;">
+          <div>
+            <label class="small" style="font-weight:700;">${isAr ? 'البريد الإلكتروني' : 'Email'}</label>
+            <input id="sb-login-email" class="input" type="email" autocomplete="email" dir="ltr" placeholder="name@example.com" />
+          </div>
+          <div>
+            <label class="small" style="font-weight:700;">${isAr ? 'كلمة المرور' : 'Password'}</label>
+            <input id="sb-login-pass" class="input" type="password" autocomplete="current-password" placeholder="••••••••••••" />
+          </div>
+          ${errorMsg ? `<div class="panel-rose small" style="font-weight:700;">✕ ${esc(errorMsg)}</div>` : ''}
+          ${noticeMsg ? `<div class="panel-emerald small" style="font-weight:700;">✓ ${esc(noticeMsg)}</div>` : ''}
+          <button type="button" data-action="sbLogin" class="btn btn-gold" style="padding:12px;font-size:14px;">🔓 ${isAr ? 'دخول للمنصة' : 'Sign In to Platform'}</button>
+        </div>
+        <div class="row-between small muted">
+          <button type="button" data-action="sbSendReset" class="btn" style="padding:4px 10px;">🔑 ${isAr ? 'نسيت كلمة المرور / إرسال رابط' : 'Reset Password'}</button>
+          <button type="button" data-action="toggleGateLang" class="btn" style="padding:4px 10px;">${isAr ? 'English' : 'العربية'}</button>
+        </div>
+      </div>
+    `);
+    const emailEl = document.getElementById('sb-login-email');
+    if (emailEl) emailEl.focus();
+  }
+
+  function renderSetPasswordGate(flowType, errorMsg) {
+    currentGateScreen = 'set_password';
+    gateLastArgs = { flowType, errorMsg: errorMsg || '' };
+    const isAr = getActiveLangForGate() === 'ar';
+    const esc = global.Security.escapeHTML;
+    const isInvite = flowType === 'invite';
+    showGateHTML(`
+      <div class="modal-panel stack-md" style="max-width:460px;text-align:center;">
+        <div style="width:68px;height:58px;margin:0 auto;">${global.SvgDiagrams.getBrandLogoSVG()}</div>
+        <h1 id="gate-title" class="h2">🔑 ${isInvite
+          ? (isAr ? 'تفعيل حسابك وتعيين كلمة المرور' : 'Activate Account & Set Your Password')
+          : (isAr ? 'إعادة تعيين كلمة المرور' : 'Set New Password')}</h1>
+        <p class="muted small" style="margin:0;">${isAr
+          ? 'اختر كلمة مرور قوية (10 أحرف على الأقل) لحماية حسابك وتأملاتك.'
+          : 'Choose a strong password (10+ characters) to protect your account and coaching reflections.'}</p>
+        <div class="stack-sm" style="text-align:start;">
+          <div>
+            <label class="small" style="font-weight:700;">${isAr ? 'كلمة المرور الجديدة (10 أحرف+)' : 'New Password (10+ chars)'}</label>
+            <input id="sb-new-pass" class="input" type="password" autocomplete="new-password" placeholder="••••••••••••" />
+          </div>
+          <div>
+            <label class="small" style="font-weight:700;">${isAr ? 'تأكيد كلمة المرور' : 'Confirm Password'}</label>
+            <input id="sb-new-pass-confirm" class="input" type="password" autocomplete="new-password" placeholder="••••••••••••" />
+          </div>
+          ${errorMsg ? `<div class="panel-rose small" style="font-weight:700;">✕ ${esc(errorMsg)}</div>` : ''}
+          <button type="button" data-action="sbSetPassword" class="btn btn-gold" style="padding:12px;font-size:14px;">✓ ${isAr ? 'حفظ والدخول' : 'Save & Continue'}</button>
+        </div>
+        <div class="row-between small muted">
+          <button type="button" data-action="signOut" class="btn" style="padding:4px 10px;">🚪 ${isAr ? 'خروج' : 'Sign Out'}</button>
+          <button type="button" data-action="toggleGateLang" class="btn" style="padding:4px 10px;">${isAr ? 'English' : 'العربية'}</button>
+        </div>
+      </div>
+    `);
+  }
+
+  function renderMfaGate(factors, requireMfa, errorMsg) {
+    currentGateScreen = 'mfa';
+    gateLastArgs = { factors: factors || [], requireMfa: Boolean(requireMfa), errorMsg: errorMsg || '' };
+    const isAr = getActiveLangForGate() === 'ar';
+    const esc = global.Security.escapeHTML;
+    const verified = (factors || []).find((f) => f.status === 'verified');
+    showGateHTML(`
+      <div class="modal-panel stack-md" style="max-width:480px;text-align:center;">
+        <div style="width:68px;height:58px;margin:0 auto;">${global.SvgDiagrams.getBrandLogoSVG()}</div>
+        <h1 id="gate-title" class="h2">🛡️ ${isAr ? 'التحقق الثنائي (2FA Required)' : 'Two-Factor Authentication (2FA)'}</h1>
+        ${verified ? `
+          <p class="muted small" style="margin:0;">${isAr
+            ? 'أدخل الرمز المكون من 6 أرقام من تطبيق المصادقة الخاص بك للمتابعة.'
+            : 'Enter the 6-digit verification code from your Authenticator app to continue.'}</p>
+          <input id="sb-mfa-code" type="text" inputmode="numeric" maxlength="6" class="input" dir="ltr"
+            style="max-width:210px;margin:0 auto;text-align:center;font-weight:800;letter-spacing:5px;font-size:18px;" placeholder="000000" />
+          ${errorMsg ? `<div class="panel-rose small" style="font-weight:700;">✕ ${esc(errorMsg)}</div>` : ''}
+          <button type="button" data-action="sbVerifyMfaGate" data-arg="${esc(verified.id)}" class="btn btn-gold" style="padding:12px;">✓ ${isAr ? 'تحقق ودخول' : 'Verify & Unlock'}</button>
+        ` : `
+          <p class="muted small" style="margin:0;">${isAr
+            ? 'يتطلب حسابك تفعيل المصادقة الثنائية (TOTP) قبل الدخول.'
+            : 'Your account policy requires enrolling Two-Factor Authentication (TOTP) before continuing.'}</p>
+          ${gateMfaEnrollDraft ? `
+            <div class="panel-gold stack-sm">
+              <div style="display:flex;justify-content:center;">${global.AdminPanelUI.safeQrImgHTML(gateMfaEnrollDraft.totp && gateMfaEnrollDraft.totp.qr_code)}</div>
+              <div class="small muted">${isAr ? 'المفتاح السري:' : 'Setup Key:'} <code dir="ltr" class="badge badge-dark">${esc(gateMfaEnrollDraft.totp && gateMfaEnrollDraft.totp.secret)}</code></div>
+              <input id="sb-mfa-enroll-code" type="text" inputmode="numeric" maxlength="6" class="input" dir="ltr"
+                style="max-width:210px;margin:0 auto;text-align:center;font-weight:800;letter-spacing:5px;font-size:18px;" placeholder="000000" />
+              ${errorMsg ? `<div class="panel-rose small" style="font-weight:700;">✕ ${esc(errorMsg)}</div>` : ''}
+              <button type="button" data-action="sbGateVerifyNewMfa" data-arg="${esc(gateMfaEnrollDraft.id)}" class="btn btn-gold">✓ ${isAr ? 'تفعيل ودخول' : 'Activate & Enter'}</button>
+            </div>
+          ` : `
+            ${errorMsg ? `<div class="panel-rose small" style="font-weight:700;">✕ ${esc(errorMsg)}</div>` : ''}
+            <button type="button" data-action="sbGateEnrollMfa" class="btn btn-gold" style="padding:12px;">➕ ${isAr ? 'بدء ربط تطبيق المصادقة (QR)' : 'Enroll TOTP Authenticator (QR)'}</button>
+          `}
+        `}
+        <div class="row-between small muted">
+          <button type="button" data-action="signOut" class="btn" style="padding:4px 10px;">🚪 ${isAr ? 'تسجيل الخروج' : 'Sign Out'}</button>
+          <button type="button" data-action="toggleGateLang" class="btn" style="padding:4px 10px;">${isAr ? 'English' : 'العربية'}</button>
+        </div>
+      </div>
+    `);
+  }
+
+  function renderSuspendedGate() {
+    currentGateScreen = 'suspended';
+    gateLastArgs = {};
+    const isAr = getActiveLangForGate() === 'ar';
+    showGateHTML(`
+      <div class="modal-panel stack-md" style="max-width:440px;text-align:center;">
+        <div style="width:68px;height:58px;margin:0 auto;">${global.SvgDiagrams.getBrandLogoSVG()}</div>
+        <h1 id="gate-title" class="h2">⛔ ${isAr ? 'الحساب معلّق مؤقتاً' : 'Account Suspended'}</h1>
+        <p class="muted small">${isAr ? 'تم تعليق وصول هذا الحساب من قِبل مدير المنصة.' : 'Access for this account has been suspended by an administrator.'}</p>
+        <button type="button" data-action="signOut" class="btn btn-dark">🚪 ${isAr ? 'تسجيل الخروج' : 'Sign Out'}</button>
+      </div>
+    `);
+  }
+
+  async function bootstrapSupabaseUser() {
+    accessCtx.mode = 'supabase';
+    const pendingFlow = global.SupabaseClient.getPendingFlow();
+    if (pendingFlow === 'invite' || pendingFlow === 'recovery') {
+      renderSetPasswordGate(pendingFlow, '');
+      return;
+    }
+
+    const profile = await global.SupabaseClient.fetchMyProfile();
+    if (!profile) {
+      await global.SupabaseClient.signOut();
+      renderSupabaseLoginGate(getActiveLangForGate() === 'ar'
+        ? 'لم يتم العثور على ملف المستخدم في النظام.'
+        : 'User profile record not found.');
+      return;
+    }
+
+    if (profile.status === 'suspended') {
+      accessCtx.profile = profile;
+      renderSuspendedGate();
+      return;
+    }
+
+    const factors = await global.SupabaseClient.listMfaFactors().catch(() => []);
+    const verifiedFactors = factors.filter((f) => f.status === 'verified');
+    const aal = global.SupabaseClient.getSessionAal();
+    accessCtx.profile = profile;
+    accessCtx.role = profile.role || 'coach';
+    accessCtx.hasVerifiedMfa = verifiedFactors.length > 0;
+    accessCtx.aal = aal;
+
+    if ((profile.require_mfa || verifiedFactors.length > 0) && aal !== 'aal2') {
+      renderMfaGate(factors, profile.require_mfa, '');
+      return;
+    }
+
+    const [curriculum, effectiveSessions, cloudProgress] = await Promise.all([
+      global.SupabaseClient.fetchCurriculum(),
+      global.SupabaseClient.fetchEffectiveSessions(),
+      global.SupabaseClient.loadCloudProgress().catch(() => null),
+    ]);
+
+    const unlocked = Array.isArray(effectiveSessions) && effectiveSessions.length > 0
+      ? effectiveSessions
+      : curriculum.fetchedSessionNums;
+    accessCtx.unlockedSessions = unlocked;
+
+    // Prevent shared-browser cross-account local state leakage
+    const defaults = global.Storage.getDefaultState();
+    if (state._sbUserId && state._sbUserId !== profile.id) {
+      state = defaults;
+    }
+    if (cloudProgress && cloudProgress.payload) {
+      state = global.Security.sanitizeState(cloudProgress.payload, defaults);
+    }
+    state._sbUserId = profile.id;
+
+    // Role & Drip-Unlock UX constraints
+    if (accessCtx.role === 'client') {
+      state.clientMode = true;
+    }
+    if (!unlocked.includes(Number(state.activeSession))) {
+      state.activeSession = unlocked[0] || 1;
+      state.activeModule = 1;
+    }
+
+    global.Storage.saveState(state);
+    DATA = curriculum.data;
+    questionIndex = global.CompanionUI.buildQuestionIndex(DATA);
+    gateMfaEnrollDraft = null;
+    document.getElementById('gate-overlay').classList.add('hidden');
+    renderApp();
+  }
+
+  function renderGate(errorMsg) {
+    currentGateScreen = 'vault';
+    gateLastArgs = { errorMsg: errorMsg || '' };
+    const gate = document.getElementById('gate-overlay');
+    const lang = state.lang;
+    const isAr = lang === 'ar';
+    const labels = isAr ? {
+      title: 'بوابة الوصول الآمن — i Coach | Ihsan Coach',
+      sub: 'المحتوى مشفّر لحماية الملكية الفكرية للبرنامج. أدخل رمز الدفعة لفتح المنصة محلياً في متصفحك.',
+      ph: 'أدخل رمز المرور...',
+      btn: 'فتح المنصة',
+      hint: 'الرمز الافتراضي للتجربة الأولية: IhsanCoach2026',
+      priv: 'يتم فك التشفير في ذاكرة متصفحك فقط ولا يُرسل لأي خادم.',
+      langBtn: 'English'
+    } : {
+      title: 'Secure Access Gate — i Coach | Ihsan Coach',
+      sub: 'Curriculum content is AES-256 encrypted. Enter your cohort passphrase to unlock the platform locally in your browser.',
+      ph: 'Enter cohort passphrase...',
+      btn: 'Unlock Platform',
+      hint: 'Initial test passphrase: IhsanCoach2026',
+      priv: 'Decryption runs locally in browser memory only—nothing is sent to any server.',
+      langBtn: 'العربية'
+    };
+
+    gate.innerHTML = `
+      <div class="modal-panel stack-md" style="max-width:480px;text-align:center;">
+        <div style="width:68px;height:58px;margin:0 auto;">${global.SvgDiagrams.getBrandLogoSVG()}</div>
+        <h1 id="gate-title" class="h2">${labels.title}</h1>
+        <p class="muted small" style="margin:0;">${labels.sub}</p>
+        <div class="stack-sm">
+          <input id="gate-input" class="input" type="password" placeholder="${labels.ph}" autocomplete="current-password" />
+          ${errorMsg ? `<div class="panel-rose small" style="font-weight:700;">${global.Security.escapeHTML(errorMsg)}</div>` : ''}
+          <button id="gate-submit" type="button" data-action="unlockGate" class="btn btn-gold" style="padding:12px;font-size:14px;">🔓 ${labels.btn}</button>
+        </div>
+        <div class="gold-card small" style="font-weight:700;">${labels.hint}</div>
+        <div class="row-between small muted">
+          <span>🛡️ ${labels.priv}</span>
+          <button type="button" data-action="toggleGateLang" class="btn" style="padding:4px 10px;">${labels.langBtn}</button>
+        </div>
+      </div>
+    `;
+    gate.classList.remove('hidden');
+    const inp = document.getElementById('gate-input');
+    if (inp) inp.focus();
+  }
+
+  async function tryUnlock(passphrase) {
+    const waitSec = global.Security.checkGateCooldown();
+    if (waitSec > 0) {
+      const msg = state.lang === 'ar'
+        ? `محاولات متعددة؛ انتظر ${waitSec} ثانية قبل المحاولة التالية.`
+        : `Too many attempts; please wait ${waitSec}s before trying again.`;
+      renderGate(msg);
+      return false;
+    }
+    try {
+      const decrypted = await global.Security.decryptVault(global.ICOACH_VAULT, passphrase);
+      DATA = decrypted;
+      questionIndex = global.CompanionUI.buildQuestionIndex(DATA);
+      global.Security.resetGateCooldown();
+      global.Storage.setSessionPassphrase(passphrase);
+      document.getElementById('gate-overlay').classList.add('hidden');
+      renderApp();
+      return true;
+    } catch (e) {
+      global.Security.recordGateFail();
+      const msg = state.lang === 'ar'
+        ? 'رمز المرور غير صحيح. تأكد من الحروف وحاول مجدداً.'
+        : 'Incorrect passphrase. Please check spelling and try again.';
+      renderGate(msg);
+      return false;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Header, Module Nav, Footer & Bottom Nav
+  // -------------------------------------------------------------------------
+  function renderHeader() {
+    const ui = DATA.ui[state.lang];
+    const ar = state.lang === 'ar';
+    const esc = global.Security.escapeHTML;
+    const sessObj = DATA.sessions.find((s) => s.id === state.activeSession) || DATA.sessions[0];
+    const mods = DATA.sessionModules[String(state.activeSession)][state.lang];
+    const totalMods = mods.length || 1;
+    const pct = Math.round((state.activeModule / totalMods) * 100);
+    const sessSub = `${ui.sessionLabel} ${sessObj.id}: ${ar ? sessObj.ar : sessObj.en}`;
+    const isSb = accessCtx.mode === 'supabase' && accessCtx.profile;
+    const roleChip = isSb
+      ? `<span class="user-role-chip" title="${esc(accessCtx.profile.email)}">👤 ${esc(accessCtx.profile.full_name || accessCtx.profile.email)} • ${esc(global.AdminPanelUI.roleLabel(accessCtx.role, ar))}</span>`
+      : '';
+
+    document.getElementById('top-header').innerHTML = `
+      <div class="header-inner">
+        <div class="brand-group">
+          <button type="button" data-action="selectSession" data-arg="${accessCtx.unlockedSessions[0] || 1}" class="brand-btn" aria-label="i Coach Home">
+            ${global.SvgDiagrams.getBrandLogoSVG()}
+          </button>
+          <div>
+            <div dir="ltr" class="brand-title">${ui.brandTitle}</div>
+            <div class="brand-sub">${sessSub}</div>
+          </div>
+        </div>
+
+        <div class="header-controls">
+          ${roleChip}
+          ${isSb && accessCtx.role === 'admin' ? `<button type="button" data-action="openModal" data-arg="admin" class="hdr-btn-gold">🛡️ ${ar ? 'لوحة الإدارة' : 'Admin'}</button>` : ''}
+          ${isSb && (accessCtx.role === 'admin' || accessCtx.role === 'trainer') ? `<button type="button" data-action="openModal" data-arg="trainer" class="hdr-btn">📊 ${ar ? 'تقدم الدفعات' : 'Cohorts'}</button>` : ''}
+
+          <select class="hdr-select" data-change-action="selectSession" aria-label="Session Switcher">
+            ${DATA.sessions.map((s) => {
+              const unlocked = isSessionUnlocked(s.id);
+              return `<option value="${s.id}" ${state.activeSession === s.id ? 'selected' : ''} ${unlocked ? '' : 'disabled'}>${unlocked ? '' : '🔒 '}${ui.sessionLabel} ${s.id}</option>`;
+            }).join('')}
+          </select>
+
+          <button type="button" data-action="openModal" data-arg="map" class="hdr-btn">🗺️ ${ui.programMapBtn}</button>
+          ${accessCtx.role !== 'client' ? `
+            <button type="button" data-action="toggleClientMode" title="${ui.clientModeHint}" class="hdr-btn ${state.clientMode ? 'is-active' : ''}">
+              ${state.clientMode ? '👁️ ' + ui.clientMode : '🎓 ' + ui.coachMode}
+            </button>
+          ` : `<span class="user-role-chip">👁️ ${ui.clientMode}</span>`}
+          <button type="button" data-action="openCompanion" class="hdr-btn">🧭 ${ui.companionBtn}</button>
+          <button type="button" data-action="openModal" data-arg="security" class="hdr-btn">🔐 ${ui.securityBtn}</button>
+          <button type="button" data-action="toggleSound" class="hdr-btn">${state.soundEnabled ? '🔔' : '🔕'}</button>
+
+          <div class="progress-pill">
+            <span>${ui.moduleOf.replace('{x}', state.activeModule).replace('{y}', totalMods)}</span>
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
+          </div>
+
+          <button type="button" data-action="toggleLang" class="hdr-btn-gold">${ui.langToggle}</button>
+          ${isSb ? `<button type="button" data-action="signOut" class="hdr-btn">🚪 ${ar ? 'خروج' : 'Sign Out'}</button>` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderModuleNav() {
+    const ui = DATA.ui[state.lang];
+    const mods = DATA.sessionModules[String(state.activeSession)][state.lang];
+    document.getElementById('module-nav').innerHTML = `
+      <div class="module-nav-inner">
+        <div class="session-strip no-scrollbar">
+          <span class="small text-gold-lt" style="font-weight:800;white-space:nowrap;">${ui.sessionLabel}:</span>
+          ${DATA.sessions.map((s) => {
+            const active = state.activeSession === s.id;
+            const unlocked = isSessionUnlocked(s.id);
+            const sessMods = DATA.sessionModules[String(s.id)][state.lang];
+            const allDone = unlocked && sessMods.every((m) => state.completedModules[`${s.id}-${m.id}`]);
+            return `
+              <button type="button" data-action="selectSession" data-arg="${s.id}" ${unlocked ? '' : 'disabled'}
+                title="${state.lang === 'ar' ? s.ar : s.en}"
+                class="session-pill ${active ? 'active' : ''} ${allDone ? 'done' : ''} ${unlocked ? '' : 'locked'}">${unlocked ? '' : '🔒 '}${s.id}${allDone ? ' ✓' : ''}</button>
+            `;
+          }).join('')}
+        </div>
+        <div class="module-tabs no-scrollbar">
+          ${mods.map((m) => `
+            <button type="button" data-action="setModule" data-arg="${m.id}"
+              class="module-tab ${state.activeModule === m.id ? 'active' : ''}">${m.label}</button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderBottomNav() {
+    const ui = DATA.ui[state.lang];
+    const mods = DATA.sessionModules[String(state.activeSession)][state.lang];
+    const totalMods = mods.length || 1;
+    const prevDisabled = state.activeModule <= 1;
+    const isLastMod = state.activeModule >= totalMods;
+    const nextUnlocked = DATA.sessions
+      .map((s) => Number(s.id))
+      .filter((id) => id > state.activeSession && isSessionUnlocked(id))[0] || null;
+
+    return `
+      <div class="row-between no-print" style="margin-top:28px;padding-top:18px;border-top:1px solid var(--card-border);">
+        <button type="button" data-action="setModule" data-arg="${state.activeModule - 1}" ${prevDisabled ? 'disabled' : ''} class="btn">
+          ${state.lang === 'ar' ? '→ ' : '← '}${ui.prevMod}
+        </button>
+        <span class="small muted" style="font-weight:700;">${ui.moduleOf.replace('{x}', state.activeModule).replace('{y}', totalMods)}</span>
+        ${!isLastMod ? `
+          <button type="button" data-action="setModule" data-arg="${state.activeModule + 1}" class="btn btn-dark">
+            ${ui.nextMod}${state.lang === 'ar' ? ' ←' : ' →'}
+          </button>
+        ` : (nextUnlocked ? `
+          <button type="button" data-action="selectSession" data-arg="${nextUnlocked}" class="btn btn-gold">
+            ${ui.nextSess} (${nextUnlocked})${state.lang === 'ar' ? ' ←' : ' →'}
+          </button>
+        ` : '<span></span>')}
+      </div>
+    `;
+  }
+
+  function renderFooter() {
+    const ui = DATA.ui[state.lang];
+    document.getElementById('app-footer').innerHTML = `
+      <div class="footer-inner">
+        <strong style="color:var(--slate-dark);">${ui.footerBrand}</strong>
+        <span>${ui.footerNote} | ${ui.footerCopy}</span>
+      </div>
+    `;
+  }
+
+  function renderModalAndDrawer() {
+    const modalRoot = document.getElementById('modal-root');
+    if (activeModal === 'map') {
+      modalRoot.innerHTML = global.CompanionUI.renderProgramMapModal(DATA, state, accessCtx);
+      modalRoot.classList.remove('hidden');
+    } else if (activeModal === 'security') {
+      modalRoot.innerHTML = global.CompanionUI.renderSecurityModal(DATA, state);
+      modalRoot.classList.remove('hidden');
+    } else if (activeModal === 'admin' && accessCtx.mode === 'supabase' && accessCtx.role === 'admin') {
+      modalRoot.innerHTML = global.AdminPanelUI.renderAdminModal(DATA, state, accessCtx);
+      modalRoot.classList.remove('hidden');
+    } else if (activeModal === 'trainer' && accessCtx.mode === 'supabase' && (accessCtx.role === 'admin' || accessCtx.role === 'trainer')) {
+      modalRoot.innerHTML = global.AdminPanelUI.renderTrainerModal(DATA, state);
+      modalRoot.classList.remove('hidden');
+    } else {
+      modalRoot.classList.add('hidden');
+      modalRoot.innerHTML = '';
+    }
+
+    const drawer = document.getElementById('companion-drawer');
+    if (companionOpen) {
+      drawer.innerHTML = global.CompanionUI.renderCompanionDrawer(DATA, state, questionIndex);
+      drawer.classList.remove('hidden');
+    } else {
+      drawer.classList.add('hidden');
+      drawer.innerHTML = '';
+    }
+  }
+
+  function drawActiveCanvases() {
+    if (state.activeSession === 1 && state.activeModule === 4) {
+      requestAnimationFrame(() => global.SvgDiagrams.drawAfiyahWheel(DATA, state));
+    } else if (state.activeSession === 3 && state.activeModule === 2 && state.s3GrowStage === 1) {
+      requestAnimationFrame(() => global.SvgDiagrams.drawMiniLifeWheel(DATA.s3[state.lang].lifeWheelSpokes, state.s3MiniWheel, state.lang));
+    } else if (state.activeSession === 4 && state.activeModule === 1) {
+      const snap = (state.s4Snapshots7 || []).find((x) => x.id === state.s4Compare7Id);
+      requestAnimationFrame(() => global.SvgDiagrams.drawConcentricPetalWheel('stations7-canvas', global.Session2_5View.getS4StationSpokes(DATA, state.lang), state.s4Stations, state.lang, snap));
+    } else if (state.activeSession === 4 && state.activeModule === 2) {
+      const snap = (state.s4Snapshots6 || []).find((x) => x.id === state.s4Compare6Id);
+      requestAnimationFrame(() => global.SvgDiagrams.drawConcentricPetalWheel('values6-canvas', global.Session2_5View.getS4ValueSpokes(state.lang), state.s4Values, state.lang, snap));
+    }
+  }
+
+  function renderMain() {
+    const main = document.getElementById('main-content');
+    let html = '';
+    const s = state.activeSession;
+    if (s === 1) html = global.Session1View.render(DATA, state);
+    else if (s === 2) html = global.Session2_5View.renderSession2(DATA, state);
+    else if (s === 3) html = global.Session2_5View.renderSession3(DATA, state);
+    else if (s === 4) html = global.Session2_5View.renderSession4(DATA, state);
+    else if (s === 5) html = global.Session2_5View.renderSession5(DATA, state);
+    else if (s === 6) html = global.Session6_10View.renderSession6(DATA, state);
+    else if (s === 7) html = global.Session6_10View.renderSession7(DATA, state);
+    else if (s === 8) html = global.Session6_10View.renderSession8(DATA, state);
+    else if (s === 9) html = global.Session6_10View.renderSession9(DATA, state);
+    else if (s === 10) html = global.Session6_10View.renderSession10(DATA, state);
+
+    main.innerHTML = html + renderBottomNav();
+    drawActiveCanvases();
+  }
+
+  function renderApp() {
+    if (!DATA) return;
+    applyDirectionAndMode();
+    renderHeader();
+    renderModuleNav();
+    renderMain();
+    renderFooter();
+    renderModalAndDrawer();
+  }
+
+  // -------------------------------------------------------------------------
+  // Leak-Free Targeted Timers (No Full-DOM Thrashing)
+  // -------------------------------------------------------------------------
+  function formatMMSS(sec) {
+    return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+  }
+
+  function toggleTriadTimer() {
+    if (state.s3TriadRunning) {
+      clearInterval(timers.triad);
+      timers.triad = null;
+      state.s3TriadRunning = false;
+      renderMain();
+      return;
+    }
+    state.s3TriadRunning = true;
+    renderMain();
+    timers.triad = setInterval(() => {
+      if (state.s3TriadSec > 0) {
+        state.s3TriadSec--;
+        const el = document.getElementById('triad-clock');
+        if (el) el.textContent = formatMMSS(state.s3TriadSec);
+      } else {
+        clearInterval(timers.triad);
+        timers.triad = null;
+        state.s3TriadRunning = false;
+        global.CoachAudio.playChime(state.soundEnabled);
+        renderMain();
+      }
+    }, 1000);
+  }
+
+  function toggleMedTimer() {
+    if (state.s7MedRunning) {
+      clearInterval(timers.med);
+      timers.med = null;
+      state.s7MedRunning = false;
+      renderMain();
+      return;
+    }
+    state.s7MedRunning = true;
+    renderMain();
+    timers.med = setInterval(() => {
+      if (state.s7MedSec > 0) {
+        state.s7MedSec--;
+        const clk = document.getElementById('med-clock');
+        const cir = document.getElementById('med-circle');
+        const prm = document.getElementById('med-prompt');
+        if (clk) clk.textContent = `${state.s7MedSec}s`;
+        if (cir) cir.setAttribute('r', state.s7MedSec % 8 < 4 ? '48' : '34');
+        if (prm && DATA) {
+          const idx = Math.floor((60 - state.s7MedSec) / 20) % 3;
+          prm.textContent = '✦ ' + DATA.s7[state.lang].medPrompts[idx];
+        }
+      } else {
+        clearInterval(timers.med);
+        timers.med = null;
+        state.s7MedRunning = false;
+        global.CoachAudio.playChime(state.soundEnabled);
+        renderMain();
+      }
+    }, 1000);
+  }
+
+  function toggleBreathPacer() {
+    if (state.s7BreathRunning) {
+      clearInterval(timers.breath);
+      timers.breath = null;
+      state.s7BreathRunning = false;
+      renderMain();
+      return;
+    }
+    state.s7BreathRunning = true;
+    state.s7BreathPhase = 0;
+    state.s7BreathSec = 4;
+    renderMain();
+    timers.breath = setInterval(() => {
+      state.s7BreathSec--;
+      if (state.s7BreathSec <= 0) {
+        state.s7BreathPhase = (state.s7BreathPhase + 1) % 3;
+        state.s7BreathSec = state.s7BreathPhase === 1 ? 2 : 4;
+      }
+      const phaseNames = state.lang === 'ar' ? ['شهيق (4ث)', 'حبس (2ث)', 'زفير (4ث)'] : ['Inhale (4s)', 'Hold (2s)', 'Exhale (4s)'];
+      const clk = document.getElementById('breath-clock');
+      const phs = document.getElementById('breath-phase');
+      const cir = document.getElementById('breath-circle');
+      if (clk) clk.textContent = `${state.s7BreathSec}s`;
+      if (phs) phs.textContent = phaseNames[state.s7BreathPhase];
+      if (cir) cir.setAttribute('r', state.s7BreathPhase === 2 ? '34' : '48');
+    }, 1000);
+  }
+
+  function startSilence5() {
+    clearInterval(timers.silence);
+    state.s7SilenceSec = 5;
+    state.s7SilenceRunning = true;
+    renderMain();
+    timers.silence = setInterval(() => {
+      if (state.s7SilenceSec > 0) {
+        state.s7SilenceSec--;
+        const clk = document.getElementById('silence-clock');
+        const ring = document.getElementById('silence-ring');
+        if (clk) clk.textContent = `${state.s7SilenceSec}s`;
+        if (ring) ring.setAttribute('stroke-dashoffset', String(176 - (176 * (5 - state.s7SilenceSec)) / 5));
+      } else {
+        clearInterval(timers.silence);
+        timers.silence = null;
+        state.s7SilenceRunning = false;
+        global.CoachAudio.playChime(state.soundEnabled);
+        renderMain();
+      }
+    }, 1000);
+  }
+
+  function startAllowTimer(dur) {
+    clearInterval(timers.allow);
+    state.s8LetDuration = Number(dur) || 30;
+    state.s8LetSec = state.s8LetDuration;
+    state.s8LetRunning = true;
+    renderMain();
+    timers.allow = setInterval(() => {
+      if (state.s8LetSec > 0) {
+        state.s8LetSec--;
+        const clk = document.getElementById('allow-clock');
+        const ring = document.getElementById('allow-ring');
+        if (clk) clk.textContent = `${state.s8LetSec}s`;
+        if (ring) ring.setAttribute('stroke-dashoffset', String(176 - (176 * (state.s8LetDuration - state.s8LetSec)) / state.s8LetDuration));
+      } else {
+        clearInterval(timers.allow);
+        timers.allow = null;
+        state.s8LetRunning = false;
+        global.CoachAudio.playChime(state.soundEnabled);
+        renderMain();
+      }
+    }, 1000);
+  }
+
+  // -------------------------------------------------------------------------
+  // Export PNG Helpers
+  // -------------------------------------------------------------------------
+  function downloadAfiyahPNG() {
+    const exp = document.createElement('canvas');
+    exp.width = 720; exp.height = 760;
+    const ctx = exp.getContext('2d');
+    global.SvgDiagrams.drawAfiyahWheel(DATA, state, exp, true);
+    const st = global.ViewHelpers.getWheelStats(DATA, state);
+    ctx.fillStyle = '#1E2C32';
+    ctx.fillRect(0, 0, 720, 78);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 20px Plus Jakarta Sans, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('i Coach | Ihsan Coach — Al-Afiyah (Wellbeing) Wheel', 360, 34);
+    ctx.fillStyle = '#E5C985';
+    ctx.font = '700 13px Cairo, Plus Jakarta Sans, sans-serif';
+    ctx.fillText(`${DATA.m4[state.lang].avgLabel} ${st.avg} / 10  •  ${st.status.text}`, 360, 58);
+    triggerPngDownload(exp, 'iCoach-Al-Afiyah-Wheel.png');
+  }
+
+  function downloadS4WheelPNG(kind) {
+    const is7 = String(kind) === '7';
+    const spokes = is7 ? global.Session2_5View.getS4StationSpokes(DATA, state.lang) : global.Session2_5View.getS4ValueSpokes(state.lang);
+    const scores = is7 ? state.s4Stations : state.s4Values;
+    const snap = is7 ? (state.s4Snapshots7 || []).find((x) => x.id === state.s4Compare7Id) : (state.s4Snapshots6 || []).find((x) => x.id === state.s4Compare6Id);
+    const title = is7 ? '7 Spiritual Stations Wheel' : '6 Core Values Wheel';
+    const exp = document.createElement('canvas');
+    exp.width = 720; exp.height = 760;
+    const ctx = exp.getContext('2d');
+    global.SvgDiagrams.drawConcentricPetalWheel(null, spokes, scores, state.lang, snap, exp, true);
+    const avg = (spokes.reduce((a, s) => a + scores[s.key], 0) / spokes.length).toFixed(1);
+    ctx.fillStyle = '#1E2C32';
+    ctx.fillRect(0, 0, 720, 78);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 19px Plus Jakarta Sans, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`i Coach | Ihsan Coach — ${title}`, 360, 34);
+    ctx.fillStyle = '#E5C985';
+    ctx.font = '700 13px Cairo, Plus Jakarta Sans, sans-serif';
+    ctx.fillText(`Average: ${avg} / 10`, 360, 58);
+    triggerPngDownload(exp, is7 ? 'iCoach-7-Stations-Wheel.png' : 'iCoach-6-Values-Wheel.png');
+  }
+
+  function triggerPngDownload(canvas, filename) {
+    const link = document.createElement('a');
+    link.download = filename;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    showToast(DATA.ui[state.lang].downloaded);
+  }
+
+  // -------------------------------------------------------------------------
+  // Delegated Event Router (Zero Inline Handlers!)
+  // -------------------------------------------------------------------------
+  const ACTIONS = {
+    unlockGate: () => {
+      const inp = document.getElementById('gate-input');
+      tryUnlock(inp ? inp.value : '');
+    },
+    toggleGateLang: () => {
+      state.lang = state.lang === 'ar' ? 'en' : 'ar';
+      applyDirectionAndMode();
+      if (currentGateScreen === 'login') renderSupabaseLoginGate(gateLastArgs.errorMsg, gateLastArgs.noticeMsg);
+      else if (currentGateScreen === 'set_password') renderSetPasswordGate(gateLastArgs.flowType, gateLastArgs.errorMsg);
+      else if (currentGateScreen === 'mfa') renderMfaGate(gateLastArgs.factors, gateLastArgs.requireMfa, gateLastArgs.errorMsg);
+      else if (currentGateScreen === 'suspended') renderSuspendedGate();
+      else renderGate(gateLastArgs.errorMsg);
+    },
+    sbLogin: async () => {
+      const email = (document.getElementById('sb-login-email') || {}).value || '';
+      const pass = (document.getElementById('sb-login-pass') || {}).value || '';
+      if (!email.trim() || !pass) {
+        renderSupabaseLoginGate(state.lang === 'ar' ? 'أدخل البريد وكلمة المرور.' : 'Please enter both email and password.');
+        return;
+      }
+      try {
+        await global.SupabaseClient.signInWithPassword(email, pass);
+        await bootstrapSupabaseUser();
+      } catch (e) {
+        renderSupabaseLoginGate(e.message || 'Sign in failed.');
+      }
+    },
+    sbSendReset: async () => {
+      const email = (document.getElementById('sb-login-email') || {}).value || '';
+      if (!email.trim()) {
+        renderSupabaseLoginGate(state.lang === 'ar' ? 'اكتب بريدك الإلكتروني أولاً لإرسال رابط الاستعادة.' : 'Enter your email address first to receive a recovery link.');
+        return;
+      }
+      try {
+        await global.SupabaseClient.sendPasswordReset(email);
+        renderSupabaseLoginGate('', state.lang === 'ar'
+          ? 'تم إرسال رابط تعيين كلمة المرور إلى بريدك الإلكتروني إذا كان مسجلاً.'
+          : 'Password reset link sent if that email exists.');
+      } catch (e) {
+        renderSupabaseLoginGate(e.message || 'Unable to send reset email.');
+      }
+    },
+    sbSetPassword: async () => {
+      const p1 = (document.getElementById('sb-new-pass') || {}).value || '';
+      const p2 = (document.getElementById('sb-new-pass-confirm') || {}).value || '';
+      if (p1.length < 10) {
+        renderSetPasswordGate(gateLastArgs.flowType, state.lang === 'ar' ? 'كلمة المرور يجب أن تكون 10 أحرف على الأقل.' : 'Password must be at least 10 characters.');
+        return;
+      }
+      if (p1 !== p2) {
+        renderSetPasswordGate(gateLastArgs.flowType, state.lang === 'ar' ? 'كلمتا المرور غير متطابقتين.' : 'Passwords do not match.');
+        return;
+      }
+      try {
+        await global.SupabaseClient.updatePassword(p1);
+        await bootstrapSupabaseUser();
+      } catch (e) {
+        renderSetPasswordGate(gateLastArgs.flowType, e.message || 'Password update failed.');
+      }
+    },
+    sbVerifyMfaGate: async (factorId) => {
+      const code = (document.getElementById('sb-mfa-code') || {}).value || '';
+      if (!/^\d{6}$/.test(code.trim())) {
+        renderMfaGate(gateLastArgs.factors, gateLastArgs.requireMfa, state.lang === 'ar' ? 'أدخل 6 أرقام صحيحة.' : 'Enter a valid 6-digit code.');
+        return;
+      }
+      try {
+        await global.SupabaseClient.challengeAndVerifyTotp(factorId, code);
+        await bootstrapSupabaseUser();
+      } catch (e) {
+        renderMfaGate(gateLastArgs.factors, gateLastArgs.requireMfa, e.message || 'Invalid verification code.');
+      }
+    },
+    sbGateEnrollMfa: async () => {
+      try {
+        gateMfaEnrollDraft = await global.SupabaseClient.enrollTotp('Ihsan Coach');
+        renderMfaGate(gateLastArgs.factors, gateLastArgs.requireMfa, '');
+      } catch (e) {
+        renderMfaGate(gateLastArgs.factors, gateLastArgs.requireMfa, e.message || 'Failed to enroll TOTP.');
+      }
+    },
+    sbGateVerifyNewMfa: async (factorId) => {
+      const code = (document.getElementById('sb-mfa-enroll-code') || {}).value || '';
+      if (!/^\d{6}$/.test(code.trim())) {
+        renderMfaGate(gateLastArgs.factors, gateLastArgs.requireMfa, state.lang === 'ar' ? 'أدخل 6 أرقام صحيحة.' : 'Enter a valid 6-digit code.');
+        return;
+      }
+      try {
+        await global.SupabaseClient.challengeAndVerifyTotp(factorId, code);
+        gateMfaEnrollDraft = null;
+        await bootstrapSupabaseUser();
+      } catch (e) {
+        renderMfaGate(gateLastArgs.factors, gateLastArgs.requireMfa, e.message || 'Verification failed.');
+      }
+    },
+    signOut: async () => {
+      clearAllTimers();
+      clearTimeout(cloudSyncTimer);
+      DATA = null;
+      activeModal = null;
+      companionOpen = false;
+      gateMfaEnrollDraft = null;
+      accessCtx = { mode: 'supabase', profile: null, unlockedSessions: [1], role: 'coach', hasVerifiedMfa: false, aal: 'aal1' };
+      await global.SupabaseClient.signOut();
+      renderModalAndDrawer();
+      renderSupabaseLoginGate('', state.lang === 'ar' ? 'تم تسجيل الخروج بأمان.' : 'Signed out safely.');
+    },
+    lockPlatform: () => {
+      if (accessCtx.mode === 'supabase') {
+        ACTIONS.signOut();
+        return;
+      }
+      clearAllTimers();
+      DATA = null;
+      activeModal = null;
+      companionOpen = false;
+      global.Storage.setSessionPassphrase('');
+      renderModalAndDrawer();
+      renderGate();
+    },
+    selectSession: (arg) => {
+      const sid = Number(arg);
+      if (!isSessionUnlocked(sid)) {
+        showToast(state.lang === 'ar' ? '🔒 هذه المحاضرة غير مفتوحة لدفعتك حالياً' : '🔒 This session is currently locked for your cohort');
+        return;
+      }
+      clearAllTimers();
+      state.activeSession = sid;
+      state.activeModule = 1;
+      activeModal = null;
+      persist();
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    setModule: (arg) => {
+      clearAllTimers();
+      state.activeModule = Number(arg);
+      persist();
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    toggleModuleDone: (arg) => {
+      state.completedModules[arg] = !state.completedModules[arg];
+      persist();
+      renderApp();
+    },
+    toggleLang: () => {
+      state.lang = state.lang === 'ar' ? 'en' : 'ar';
+      persist();
+      renderApp();
+    },
+    toggleClientMode: () => {
+      if (accessCtx.role === 'client') {
+        showToast(state.lang === 'ar' ? 'حساب العميل يعمل في وضع العميل دائماً' : 'Client accounts stay in Client View');
+        return;
+      }
+      state.clientMode = !state.clientMode;
+      persist();
+      renderApp();
+    },
+    toggleSound: () => {
+      state.soundEnabled = !state.soundEnabled;
+      persist();
+      renderHeader();
+      if (state.soundEnabled) global.CoachAudio.playChime(true);
+      showToast(DATA.ui[state.lang][state.soundEnabled ? 'soundOn' : 'soundOff']);
+    },
+    openModal: (arg) => {
+      activeModal = arg;
+      renderModalAndDrawer();
+      if (arg === 'admin') {
+        global.AdminPanelUI.loadAdminOverview().then(() => { if (activeModal === 'admin') renderModalAndDrawer(); });
+      } else if (arg === 'trainer') {
+        global.AdminPanelUI.loadTrainerOverview().then(() => { if (activeModal === 'trainer') renderModalAndDrawer(); });
+      }
+    },
+    adminRefresh: () => {
+      global.AdminPanelUI.state.notice = '';
+      global.AdminPanelUI.loadAdminOverview().then(() => renderModalAndDrawer());
+    },
+    trainerRefresh: () => {
+      global.AdminPanelUI.loadTrainerOverview().then(() => renderModalAndDrawer());
+    },
+    adminSwitchTab: (arg) => {
+      global.AdminPanelUI.state.tab = arg;
+      global.AdminPanelUI.state.error = '';
+      global.AdminPanelUI.state.notice = '';
+      renderModalAndDrawer();
+    },
+    adminSetRoleFilter: (arg) => {
+      global.AdminPanelUI.state.roleFilter = arg;
+      renderModalAndDrawer();
+    },
+    toggleInviteOverrideSession: (arg) => {
+      const d = global.AdminPanelUI.state.inviteDraft;
+      d.unlocked_sessions_override = global.AdminPanelUI.toggleInArray(d.unlocked_sessions_override, arg);
+      renderModalAndDrawer();
+    },
+    toggleEditOverrideSession: (arg) => {
+      const d = global.AdminPanelUI.state.editDraft;
+      if (!d) return;
+      d.unlocked_sessions_override = global.AdminPanelUI.toggleInArray(d.unlocked_sessions_override, arg);
+      renderModalAndDrawer();
+    },
+    toggleCohortSession: (arg) => {
+      const cd = global.AdminPanelUI.state.cohortDraft;
+      cd.unlocked_sessions = global.AdminPanelUI.toggleInArray(cd.unlocked_sessions, arg);
+      renderModalAndDrawer();
+    },
+    adminCohortPreset: (arg) => {
+      const map = {
+        '1': [1],
+        '1-3': [1, 2, 3],
+        '1-6': [1, 2, 3, 4, 5, 6],
+        '1-10': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      };
+      global.AdminPanelUI.state.cohortDraft.unlocked_sessions = map[arg] || [1];
+      renderModalAndDrawer();
+    },
+    adminSubmitInvite: async () => {
+      const as = global.AdminPanelUI.state;
+      const d = as.inviteDraft;
+      as.error = '';
+      as.notice = '';
+      as.loading = true;
+      renderModalAndDrawer();
+      try {
+        await global.SupabaseClient.callAdminApi('invite_user', {
+          email: d.email,
+          full_name: d.full_name,
+          role: d.role,
+          cohort_id: d.cohort_id || null,
+          require_mfa: Boolean(d.require_mfa),
+          unlocked_sessions_override: d.useOverride ? d.unlocked_sessions_override : null,
+          redirect_to: `${window.location.origin}${window.location.pathname}`,
+        });
+        as.inviteDraft = { email: '', full_name: '', role: 'coach', cohort_id: d.cohort_id || '', require_mfa: false, useOverride: false, unlocked_sessions_override: [1] };
+        as.notice = state.lang === 'ar' ? 'تم إرسال دعوة البريد الإلكتروني بنجاح.' : 'Email invite sent successfully.';
+        await global.AdminPanelUI.loadAdminOverview();
+      } catch (e) {
+        as.error = e.message || 'Invite failed.';
+      } finally {
+        as.loading = false;
+        renderModalAndDrawer();
+      }
+    },
+    adminResendInvite: async (userId) => {
+      const as = global.AdminPanelUI.state;
+      as.error = ''; as.notice = ''; as.loading = true;
+      renderModalAndDrawer();
+      try {
+        await global.SupabaseClient.callAdminApi('resend_invite', {
+          user_id: userId,
+          redirect_to: `${window.location.origin}${window.location.pathname}`,
+        });
+        as.notice = state.lang === 'ar' ? 'تمت إعادة إرسال الدعوة.' : 'Invite re-sent.';
+        await global.AdminPanelUI.loadAdminOverview();
+      } catch (e) {
+        as.error = e.message || 'Resend failed.';
+      } finally {
+        as.loading = false;
+        renderModalAndDrawer();
+      }
+    },
+    adminStartEditUser: (userId) => {
+      const as = global.AdminPanelUI.state;
+      const u = as.users.find((x) => x.id === userId);
+      if (!u) return;
+      as.editingUserId = userId;
+      as.editDraft = {
+        full_name: u.full_name || '',
+        role: u.role || 'coach',
+        status: u.status || 'active',
+        cohort_id: u.cohort_id || '',
+        require_mfa: Boolean(u.require_mfa),
+        useOverride: Array.isArray(u.unlocked_sessions_override),
+        unlocked_sessions_override: Array.isArray(u.unlocked_sessions_override) ? [...u.unlocked_sessions_override] : [1],
+      };
+      renderModalAndDrawer();
+    },
+    adminCancelEditUser: () => {
+      global.AdminPanelUI.state.editingUserId = null;
+      global.AdminPanelUI.state.editDraft = null;
+      renderModalAndDrawer();
+    },
+    adminSaveEditUser: async () => {
+      const as = global.AdminPanelUI.state;
+      if (!as.editingUserId || !as.editDraft) return;
+      const d = as.editDraft;
+      as.error = ''; as.notice = ''; as.loading = true;
+      renderModalAndDrawer();
+      try {
+        await global.SupabaseClient.callAdminApi('update_user', {
+          user_id: as.editingUserId,
+          full_name: d.full_name,
+          role: d.role,
+          status: d.status,
+          cohort_id: d.cohort_id || null,
+          require_mfa: Boolean(d.require_mfa),
+          unlocked_sessions_override: d.useOverride ? d.unlocked_sessions_override : null,
+        });
+        as.editingUserId = null;
+        as.editDraft = null;
+        as.notice = state.lang === 'ar' ? 'تم تحديث بيانات المستخدم بنجاح.' : 'User updated successfully.';
+        await global.AdminPanelUI.loadAdminOverview();
+      } catch (e) {
+        as.error = e.message || 'Update failed.';
+      } finally {
+        as.loading = false;
+        renderModalAndDrawer();
+      }
+    },
+    adminAskDeleteUser: (userId) => { global.AdminPanelUI.state.confirmDeleteUserId = userId; renderModalAndDrawer(); },
+    adminCancelDeleteUser: () => { global.AdminPanelUI.state.confirmDeleteUserId = null; renderModalAndDrawer(); },
+    adminConfirmDeleteUser: async (userId) => {
+      const as = global.AdminPanelUI.state;
+      as.confirmDeleteUserId = null;
+      as.error = ''; as.notice = ''; as.loading = true;
+      renderModalAndDrawer();
+      try {
+        await global.SupabaseClient.callAdminApi('delete_user', { user_id: userId });
+        as.notice = state.lang === 'ar' ? 'تم حذف المستخدم وتسجيل العملية.' : 'User deleted and audited.';
+        await global.AdminPanelUI.loadAdminOverview();
+      } catch (e) {
+        as.error = e.message || 'Delete failed.';
+      } finally {
+        as.loading = false;
+        renderModalAndDrawer();
+      }
+    },
+    adminEditCohort: (cohortId) => {
+      const as = global.AdminPanelUI.state;
+      const c = as.cohorts.find((x) => x.id === cohortId);
+      if (!c) return;
+      as.editingCohortId = c.id;
+      as.cohortDraft = {
+        name: c.name || '',
+        notes: c.notes || '',
+        unlocked_sessions: Array.isArray(c.unlocked_sessions) ? [...c.unlocked_sessions] : [1],
+      };
+      renderModalAndDrawer();
+    },
+    adminResetCohortForm: () => {
+      const as = global.AdminPanelUI.state;
+      as.editingCohortId = null;
+      as.cohortDraft = { name: '', notes: '', unlocked_sessions: [1] };
+      renderModalAndDrawer();
+    },
+    adminSaveCohort: async () => {
+      const as = global.AdminPanelUI.state;
+      const cd = as.cohortDraft;
+      as.error = ''; as.notice = ''; as.loading = true;
+      renderModalAndDrawer();
+      try {
+        await global.SupabaseClient.callAdminApi('upsert_cohort', {
+          id: as.editingCohortId || undefined,
+          name: cd.name,
+          notes: cd.notes,
+          unlocked_sessions: cd.unlocked_sessions,
+        });
+        as.editingCohortId = null;
+        as.cohortDraft = { name: '', notes: '', unlocked_sessions: [1] };
+        as.notice = state.lang === 'ar' ? 'تم حفظ الدفعة وجدول الفتح.' : 'Cohort saved.';
+        await global.AdminPanelUI.loadAdminOverview();
+      } catch (e) {
+        as.error = e.message || 'Cohort save failed.';
+      } finally {
+        as.loading = false;
+        renderModalAndDrawer();
+      }
+    },
+    adminAskDeleteCohort: (id) => { global.AdminPanelUI.state.confirmDeleteCohortId = id; renderModalAndDrawer(); },
+    adminCancelDeleteCohort: () => { global.AdminPanelUI.state.confirmDeleteCohortId = null; renderModalAndDrawer(); },
+    adminConfirmDeleteCohort: async (id) => {
+      const as = global.AdminPanelUI.state;
+      as.confirmDeleteCohortId = null;
+      as.error = ''; as.notice = ''; as.loading = true;
+      renderModalAndDrawer();
+      try {
+        await global.SupabaseClient.callAdminApi('delete_cohort', { id });
+        as.notice = state.lang === 'ar' ? 'تم حذف الدفعة.' : 'Cohort deleted.';
+        await global.AdminPanelUI.loadAdminOverview();
+      } catch (e) {
+        as.error = e.message || 'Delete cohort failed.';
+      } finally {
+        as.loading = false;
+        renderModalAndDrawer();
+      }
+    },
+    adminStartEnrollMfa: async () => {
+      const as = global.AdminPanelUI.state;
+      as.error = ''; as.notice = '';
+      try {
+        as.mfaEnrollDraft = await global.SupabaseClient.enrollTotp('Ihsan Coach Admin');
+      } catch (e) {
+        as.error = e.message || 'Enroll TOTP failed.';
+      }
+      renderModalAndDrawer();
+    },
+    adminCancelEnrollMfa: () => {
+      global.AdminPanelUI.state.mfaEnrollDraft = null;
+      renderModalAndDrawer();
+    },
+    adminVerifyEnrollMfa: async (factorId) => {
+      const as = global.AdminPanelUI.state;
+      const code = (document.getElementById('admin-mfa-verify-code') || {}).value || '';
+      as.error = ''; as.notice = '';
+      try {
+        await global.SupabaseClient.challengeAndVerifyTotp(factorId, code);
+        as.mfaEnrollDraft = null;
+        accessCtx.aal = global.SupabaseClient.getSessionAal();
+        accessCtx.hasVerifiedMfa = true;
+        as.notice = state.lang === 'ar' ? '✓ تم تفعيل المصادقة الثنائية بنجاح.' : '✓ 2FA TOTP enabled successfully.';
+        await global.AdminPanelUI.loadAdminOverview();
+      } catch (e) {
+        as.error = e.message || 'Invalid verification code.';
+      }
+      renderModalAndDrawer();
+    },
+    adminUnenrollMfa: async (factorId) => {
+      const as = global.AdminPanelUI.state;
+      as.error = ''; as.notice = '';
+      try {
+        await global.SupabaseClient.unenrollFactor(factorId);
+        as.notice = state.lang === 'ar' ? 'تم إلغاء ربط المصادقة الثنائية.' : '2FA factor removed.';
+        await global.AdminPanelUI.loadAdminOverview();
+      } catch (e) {
+        as.error = e.message || 'Remove 2FA failed.';
+      }
+      renderModalAndDrawer();
+    },
+    closeModal: () => { activeModal = null; renderModalAndDrawer(); },
+    openCompanion: () => { companionOpen = true; renderModalAndDrawer(); },
+    closeCompanion: () => { companionOpen = false; renderModalAndDrawer(); },
+    setCompanionTab: (arg) => { state.companionTab = arg; renderModalAndDrawer(); },
+    togglePinQuestion: (arg) => {
+      const idx = state.pinnedQuestions.findIndex((p) => p.id === arg);
+      if (idx >= 0) {
+        state.pinnedQuestions.splice(idx, 1);
+        showToast(DATA.ui[state.lang].unpinned);
+      } else {
+        const found = questionIndex.find((q) => q.id === arg);
+        if (found) {
+          state.pinnedQuestions.push(found);
+          showToast(DATA.ui[state.lang].pinned);
+        }
+      }
+      persist();
+      renderModalAndDrawer();
+    },
+    copyPinnedPlan: () => {
+      const txt = state.pinnedQuestions.map((p, i) => `${i + 1}. ${state.lang === 'ar' ? p.ar : p.en}`).join('\n');
+      copyText(txt || '-');
+    },
+    clearPinnedPlan: () => { state.pinnedQuestions = []; persist(); renderModalAndDrawer(); },
+    printPage: () => window.print(),
+    copyRawText: (arg) => copyText(arg),
+
+    // Backup & Wipe
+    exportBackup: async () => {
+      const passEl = document.getElementById('backup-export-pass');
+      const pass = passEl ? passEl.value : '';
+      if (!pass || pass.length < 6) return showToast(state.lang === 'ar' ? 'أدخل كلمة مرور 6 أحرف على الأقل' : 'Enter a passphrase of 6+ chars');
+      const encObj = await global.Security.encryptJSON(state, pass);
+      const blob = new Blob([JSON.stringify(encObj, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `icoach-backup-${new Date().toISOString().slice(0, 10)}.icoach.enc.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    },
+    importBackup: async () => {
+      const fileEl = document.getElementById('backup-import-file');
+      const passEl = document.getElementById('backup-import-pass');
+      const f = fileEl && fileEl.files && fileEl.files[0];
+      const pass = passEl ? passEl.value : '';
+      if (!f || !pass) return showToast(state.lang === 'ar' ? 'اختر الملف وأدخل كلمة المرور' : 'Select file and enter passphrase');
+      try {
+        const parsed = JSON.parse(await f.text());
+        const dec = await global.Security.decryptJSONBackup(parsed, pass);
+        state = global.Security.sanitizeState(dec, global.Storage.getDefaultState());
+        persist();
+        activeModal = null;
+        renderApp();
+        showToast(state.lang === 'ar' ? '✓ تم استعادة النسخة المشفرة بنجاح' : '✓ Encrypted backup restored');
+      } catch (e) {
+        showToast(state.lang === 'ar' ? 'فشل فك التشفير: كلمة المرور أو الملف غير صحيح' : 'Decryption failed: wrong passphrase or file');
+      }
+    },
+    wipeLocalData: () => {
+      const ok = window.confirm(state.lang === 'ar' ? 'هل أنت متأكد من مسح كافة بياناتك المحلية؟' : 'Erase all saved local browser data?');
+      if (!ok) return;
+      global.Storage.wipeAll();
+      state = global.Storage.getDefaultState();
+      activeModal = null;
+      renderApp();
+      showToast(DATA.ui[state.lang].wiped);
+    },
+
+    // Session 1
+    setGoal: (arg) => { state.activeGoalIdx = Number(arg); persist(); renderMain(); },
+    setPillar: (arg) => { state.activePillarIdx = (Number(arg) + 5) % 5; persist(); renderMain(); },
+    answerBoundary: (arg, arg2) => { state.boundaryAnswers[String(arg)] = arg2; persist(); renderMain(); },
+    resetBoundary: () => { state.boundaryAnswers = {}; persist(); renderMain(); },
+    setReframingCase: (arg) => { state.reframingCaseIdx = Number(arg); persist(); renderMain(); },
+    answerReframing: (arg, arg2) => { state.reframingAnswers[arg] = arg2; persist(); renderMain(); },
+    toggleQuranCard: (arg) => { state.expandedQuran[String(arg)] = !state.expandedQuran[String(arg)]; persist(); renderMain(); },
+    toggleAllQuran: () => {
+      const anyClosed = [0, 1, 2, 3, 4, 5].some((i) => !state.expandedQuran[String(i)]);
+      [0, 1, 2, 3, 4, 5].forEach((i) => { state.expandedQuran[String(i)] = anyClosed; });
+      persist(); renderMain();
+    },
+    answerClassifier: (arg, arg2) => { state.classifierAnswers[String(arg)] = arg2; persist(); renderMain(); },
+    resetClassifier: () => { state.classifierAnswers = {}; persist(); renderMain(); },
+    setMaslow: (arg) => { state.activeMaslow = Number(arg); persist(); renderMain(); },
+    toggleCore4: () => { state.showCore4 = !state.showCore4; persist(); renderMain(); },
+    downloadAfiyahPNG,
+    setIcebergCase: (arg) => { state.activeIceberg = Number(arg); persist(); renderMain(); },
+    setIcebergLens: (arg) => { state.icebergLens = arg; persist(); renderMain(); },
+    setNeuro: (arg) => { state.activeNeuro = Number(arg); persist(); renderMain(); },
+    setEvidenceFilter: (arg) => { state.evidenceFilter = arg; persist(); renderMain(); },
+    toggleEvidence: (arg) => { state.openEvidence[arg] = !state.openEvidence[arg]; persist(); renderMain(); },
+    copyEvidence: (arg) => {
+      const d = DATA.m5[state.lang];
+      const found = [...d.institutions, ...d.thinkers].find((x) => x.id === arg);
+      if (found) {
+        copyText(`${found.name}: ${found.quote} (${found.ref})`);
+        state.copiedId = arg;
+        renderMain();
+        setTimeout(() => { if (state.copiedId === arg) { state.copiedId = null; renderMain(); } }, 1800);
+      }
+    },
+    setToolkitTab: (arg) => { state.activeToolkitTab = Number(arg); persist(); renderMain(); },
+    copyToolkitScript: (arg) => copyText(DATA.m6[state.lang].scripts[Number(arg)].text),
+    setShiftTheme: (arg) => { state.shiftTheme = arg; persist(); renderMain(); },
+
+    // Session 2
+    setIhsanZone: (arg) => { state.s2IhsanZone = arg; persist(); renderMain(); },
+    setS2Role: (arg) => { state.s2RoleIdx = Number(arg); persist(); renderMain(); },
+    answerS2Hat: (arg, arg2) => { state.s2HatQuiz[String(arg)] = arg2; persist(); renderMain(); },
+    setS2Psyche: (arg) => { state.s2PsycheIdx = Number(arg); persist(); renderMain(); },
+    setS2WorkshopGroup: (arg) => { state.s2WorkshopGroup = Number(arg); persist(); renderMain(); },
+    toggleS2WorkshopReveal: (arg) => { state.s2WorkshopReveal[String(arg)] = !state.s2WorkshopReveal[String(arg)]; persist(); renderMain(); },
+    toggleS2Mistake: (arg) => { state.s2MistakeRevealed[String(arg)] = !state.s2MistakeRevealed[String(arg)]; persist(); renderMain(); },
+    setS2DialogueStep: (arg) => { state.s2DialogueStep = Number(arg); persist(); renderMain(); },
+    answerS2Dialogue: (arg, arg2) => { state.s2DialogueAnswers[String(arg)] = String(arg2); persist(); renderMain(); },
+    setS2Station: (arg) => { state.s2StationIdx = Number(arg); persist(); renderMain(); },
+
+    // Session 3
+    setS3GrowStage: (arg) => { state.s3GrowStage = Number(arg); persist(); renderMain(); },
+    toggleS3GapSign: (arg) => { state.s3GapSigns[String(arg)] = !state.s3GapSigns[String(arg)]; persist(); renderMain(); },
+    spinTriadStation: () => { state.s3AssignedStation = Math.floor(Math.random() * 7); persist(); renderMain(); },
+    toggleTriadTimer,
+    resetTriadTimer: () => { clearInterval(timers.triad); timers.triad = null; state.s3TriadRunning = false; state.s3TriadSec = 1200; renderMain(); },
+    toggleS3Obs: (arg) => { state.s3ObsChecks[String(arg)] = !state.s3ObsChecks[String(arg)]; persist(); renderMain(); },
+    copyS3ObsNotes: () => {
+      const n = state.s3ObsNotes;
+      copyText(`Observer Feedback:\n- Best Question: ${n.bestQ || '-'}\n- Gap Moment: ${n.gap || '-'}\n- Client Shift: ${n.shift || '-'}`);
+    },
+
+    // Session 4
+    downloadS4Wheel: downloadS4WheelPNG,
+    saveS4Snapshot: (arg) => {
+      const is7 = String(arg) === '7';
+      const inp = document.getElementById(is7 ? 'snap7-label' : 'snap6-label');
+      const label = (inp && inp.value.trim()) || (state.lang === 'ar' ? 'لقطة تقييم' : 'Snapshot');
+      const snap = {
+        id: 'sn_' + Date.now(),
+        label: label.slice(0, 60),
+        date: new Date().toISOString().slice(0, 10),
+        scores: Object.assign({}, is7 ? state.s4Stations : state.s4Values)
+      };
+      if (is7) { state.s4Snapshots7.push(snap); state.s4Compare7Id = snap.id; }
+      else { state.s4Snapshots6.push(snap); state.s4Compare6Id = snap.id; }
+      persist();
+      renderMain();
+      showToast(DATA.ui[state.lang].savedSnapshot);
+    },
+    toggleS4Card: (arg) => { state.s4OpenCards[String(arg)] = !state.s4OpenCards[String(arg)]; persist(); renderMain(); },
+    copyMicroStep: () => {
+      const stObj = DATA.stationsRef[state.lang].find((s) => s.key === state.s4MicroStation);
+      copyText(`i Coach Micro-Step\nStation: ${stObj ? stObj.name : state.s4MicroStation}\nStep: ${state.s4MicroStep || '-'}\nWhen/Where: ${state.s4MicroWhen || '-'}\nAnchor Habit: ${state.s4MicroHabit || '-'}`);
+    },
+
+    // Session 5
+    setS5Goal: (arg) => { state.s5GoalIdx = Number(arg); persist(); renderMain(); },
+    toggleS5Flip: (arg) => { state.s5Flipped[String(arg)] = !state.s5Flipped[String(arg)]; persist(); renderMain(); },
+    setS5Suf: (arg) => { state.s5SufferingIdx = Number(arg); persist(); renderMain(); },
+    setS5Journey: (arg) => { state.s5JourneyIdx = Number(arg); persist(); renderMain(); },
+
+    // Session 6
+    setPerma: (arg) => { state.s6PermaIdx = Number(arg); persist(); renderMain(); },
+    toggleS6Demo: (arg) => { state.s6DemoChecks[String(arg)] = !state.s6DemoChecks[String(arg)]; persist(); renderMain(); },
+    setS6Case: (arg) => { state.s6CaseIdx = Number(arg); persist(); renderMain(); },
+    setS6Step: (arg) => { state.s6StepIdx = Number(arg); persist(); renderMain(); },
+    copyGratitude: () => {
+      const lines = state.s6Worksheet.map((r, i) => `${i + 1}. ${r.blessing || '-'} | Heart: ${r.heart || '-'} | Tongue: ${r.tongue || '-'} | Limbs: ${r.limbs || '-'} [${r.perma}]`);
+      copyText('i Coach | Gratitude Balance:\n' + lines.join('\n'));
+    },
+
+    // Session 7
+    toggleMedTimer,
+    resetMedTimer: () => { clearInterval(timers.med); timers.med = null; state.s7MedRunning = false; state.s7MedSec = 60; renderMain(); },
+    setS7Audit: (arg, arg2) => { state.s7Audit[String(arg)] = arg2; persist(); renderMain(); },
+    answerS7Case: (arg, arg2) => { state.s7MiniCases[String(arg)] = String(arg2); persist(); renderMain(); },
+    setS7ToolkitTab: (arg) => { state.s7ToolkitTab = Number(arg); persist(); renderMain(); },
+    toggleS7Check: (arg) => { state.s7Checklist[String(arg)] = !state.s7Checklist[String(arg)]; persist(); renderMain(); },
+    toggleBreathPacer,
+    startSilence5,
+    copyS7Reflect: () => copyText(`Presence Review:\n1. ${state.s7Reflect.q1 || '-'}\n2. ${state.s7Reflect.q2 || '-'}\n3. ${state.s7Reflect.q3 || '-'}`),
+
+    // Session 8
+    setS8IceLayer: (arg) => { state.s8IceLayer = Number(arg); persist(); renderMain(); },
+    setS8LensDilemma: (arg) => { state.s8LensDilemma = Number(arg); persist(); renderMain(); },
+    setS8LensStation: (arg) => { state.s8LensStation = Number(arg); persist(); renderMain(); },
+    setNetStation: (arg) => { state.s8NetWeak = arg; persist(); renderMain(); },
+    toggleNetLink: (arg, arg2) => {
+      const idx = state.s8NetLinks.findIndex((l) => l.from === arg && l.to === arg2);
+      if (idx >= 0) state.s8NetLinks.splice(idx, 1);
+      else state.s8NetLinks.push({ from: arg, to: arg2, label: `${arg} → ${arg2}` });
+      persist(); renderMain();
+    },
+    toggleS8Book: (arg) => { state.s8BookOpen[String(arg)] = !state.s8BookOpen[String(arg)]; persist(); renderMain(); },
+    setBodyZone: (arg) => { state.s8BodyZone = arg; persist(); renderMain(); },
+    setS8LetStep: (arg) => { state.s8LetStep = Number(arg); persist(); renderMain(); },
+    startAllowTimer,
+    setS8Deck: (arg) => { state.s8DeckIdx = Number(arg); persist(); renderMain(); },
+    toggleS8Numbers: () => { state.s8ForceNoNumbers = !state.s8ForceNoNumbers; persist(); renderMain(); },
+    setS8Emotion: (arg) => { state.s8EmotionLvl = Number(arg); persist(); renderMain(); },
+    setS8Pattern: (arg) => { state.s8PatternIdx = Number(arg); persist(); renderMain(); },
+    copyS8Homework: () => {
+      const h = state.s8Homework;
+      copyText(`Daily Emotion Homework:\n1. Situation: ${h.situation || '-'}\n2. Feeling: ${h.feeling || '-'}\n3. Pattern: ${h.pattern}\n4. Surrender: ${h.surrender || '-'}`);
+    },
+    setS8QCat: (arg) => { state.s8QCat = Number(arg); persist(); renderMain(); },
+
+    // Session 9
+    setDiltsLvl: (arg) => { state.s9DiltsLvl = Number(arg); persist(); renderMain(); },
+    setS9Cascade: (arg) => { state.s9CascadeIdx = Number(arg); persist(); renderMain(); },
+    toggleS9Cell: (arg) => { state.s9Matrix[arg] = !state.s9Matrix[arg]; persist(); renderMain(); },
+    resetS9Matrix: () => { state.s9Matrix = {}; persist(); renderMain(); },
+
+    // Session 10
+    setS10Stage: (arg) => { state.s10StageIdx = Number(arg); persist(); renderMain(); },
+    answerS10: (arg, arg2) => { state.s10CaseAnswers[String(arg)] = String(arg2); persist(); renderMain(); },
+
+    // Copy list helper
+    copyList: (arg) => {
+      let arr = [];
+      if (arg === 's3GapQs') arr = DATA.s3[state.lang].gapQs;
+      else if (arg === 's3ValQs') arr = DATA.s3[state.lang].valuesQs;
+      else if (arg === 's6PowerfulQs') arr = DATA.s6[state.lang].powerfulQs;
+      else if (arg === 's8Deck') arr = DATA.s8[state.lang].decks[state.s8DeckIdx].qs;
+      else if (arg === 's8GuiltQs') arr = DATA.s8[state.lang].guiltQs;
+      copyText(arr.join('\n'));
+    }
+  };
+
+  // Delegated Listeners
+  document.addEventListener('click', (e) => {
+    // Check Canvas Click-to-Paint on Session 4 wheels
+    const canvas = e.target.closest('canvas[data-wheel-kind]');
+    if (canvas && DATA) {
+      const kind = canvas.getAttribute('data-wheel-kind');
+      const is7 = kind === '7';
+      const spokes = is7 ? global.Session2_5View.getS4StationSpokes(DATA, state.lang) : global.Session2_5View.getS4ValueSpokes(state.lang);
+      const hit = global.SvgDiagrams.hitTestConcentricWheel(canvas, e.clientX, e.clientY, spokes);
+      if (hit) {
+        if (is7) state.s4Stations[hit.key] = hit.val;
+        else state.s4Values[hit.key] = hit.val;
+        persist();
+        renderMain();
+      }
+      return;
+    }
+
+    const el = e.target.closest('[data-action]');
+    if (!el) {
+      if (e.target.id === 'modal-root') {
+        activeModal = null;
+        renderModalAndDrawer();
+      }
+      return;
+    }
+    const action = el.getAttribute('data-action');
+    const arg = el.getAttribute('data-arg');
+    const arg2 = el.getAttribute('data-arg2');
+    if (ACTIONS[action]) ACTIONS[action](arg, arg2);
+  });
+
+  document.addEventListener('input', (e) => {
+    const el = e.target.closest('[data-input-action]');
+    if (!el) return;
+    const act = el.getAttribute('data-input-action');
+    const arg = el.getAttribute('data-arg');
+    const arg2 = el.getAttribute('data-arg2');
+    const val = el.value;
+
+    if (act === 'updateWheelScore') {
+      state.wheelScores[arg] = Number(val);
+      const vEl = document.getElementById('val-' + arg);
+      if (vEl) vEl.textContent = val;
+      global.SvgDiagrams.drawAfiyahWheel(DATA, state);
+      const box = document.getElementById('wheel-insights-box');
+      if (box) box.innerHTML = global.ViewHelpers.buildWheelInsightsHTML(DATA, state);
+      const avgEl = document.getElementById('wheel-avg-val');
+      if (avgEl) avgEl.textContent = global.ViewHelpers.getWheelStats(DATA, state).avg;
+      persist();
+    } else if (act === 'updateMiniWheel') {
+      state.s3MiniWheel[arg] = Number(val);
+      const vEl = document.getElementById('miniw-' + arg);
+      if (vEl) vEl.textContent = val;
+      const avgEl = document.getElementById('mini-wheel-avg');
+      if (avgEl) avgEl.textContent = (Object.values(state.s3MiniWheel).reduce((a, b) => a + b, 0) / 8).toFixed(1);
+      global.SvgDiagrams.drawMiniLifeWheel(DATA.s3[state.lang].lifeWheelSpokes, state.s3MiniWheel, state.lang);
+      persist();
+    } else if (act === 'updateS4Station') {
+      state.s4Stations[arg] = Number(val);
+      const vEl = document.getElementById('s4st-' + arg);
+      if (vEl) vEl.textContent = val;
+      const snap = (state.s4Snapshots7 || []).find((x) => x.id === state.s4Compare7Id);
+      global.SvgDiagrams.drawConcentricPetalWheel('stations7-canvas', global.Session2_5View.getS4StationSpokes(DATA, state.lang), state.s4Stations, state.lang, snap);
+      persist();
+    } else if (act === 'updateS4Value') {
+      state.s4Values[arg] = Number(val);
+      const vEl = document.getElementById('s4vl-' + arg);
+      if (vEl) vEl.textContent = val;
+      const snap = (state.s4Snapshots6 || []).find((x) => x.id === state.s4Compare6Id);
+      global.SvgDiagrams.drawConcentricPetalWheel('values6-canvas', global.Session2_5View.getS4ValueSpokes(state.lang), state.s4Values, state.lang, snap);
+      persist();
+    } else if (act === 'setS2WorkshopNote') { state.s2WorkshopNotes[String(arg)] = val; persist(); }
+    else if (act === 'setS3Gap') { state.s3GapLevel = Number(val); persist(); renderMain(); }
+    else if (act === 'setS3ObsNote') { state.s3ObsNotes[arg] = val; persist(); }
+    else if (act === 'setMicroField') { state[arg] = val; persist(); }
+    else if (act === 'setS5Xray') { state.s5XrayVal = Number(val); persist(); renderMain(); }
+    else if (act === 'setS6Row') {
+      state.s6Worksheet[Number(arg)][arg2] = val;
+      persist();
+    } else if (act === 'setS7ReflectNote') { state.s7ReflectNote = val; persist(); }
+    else if (act === 'setS7Reflect') { state.s7Reflect[arg] = val; persist(); }
+    else if (act === 'setS8Hw') { state.s8Homework[arg] = val; persist(); }
+    else if (act === 'setS9Intention') { state.s9IntentionNote = val; persist(); }
+    else if (act === 'adminInviteField') { global.AdminPanelUI.state.inviteDraft[arg] = val; }
+    else if (act === 'adminEditField' && global.AdminPanelUI.state.editDraft) { global.AdminPanelUI.state.editDraft[arg] = val; }
+    else if (act === 'adminCohortField') { global.AdminPanelUI.state.cohortDraft[arg] = val; }
+    else if (act === 'adminSearchUsers') {
+      global.AdminPanelUI.state.searchQuery = val;
+      renderModalAndDrawer();
+      const inp = document.querySelector('[data-input-action="adminSearchUsers"]');
+      if (inp) { inp.focus(); inp.setSelectionRange(val.length, val.length); }
+    }
+    else if (act === 'setCompanionQuery') {
+      state.companionQuery = val;
+      persist();
+      const res = global.CompanionUI.renderCompanionResultsHTML(DATA, state, questionIndex);
+      const resEl = document.getElementById('companion-results');
+      const cntEl = document.getElementById('companion-search-count');
+      if (resEl) resEl.innerHTML = res.html;
+      if (cntEl) cntEl.textContent = String(res.count);
+    }
+  });
+
+  document.addEventListener('change', (e) => {
+    const el = e.target.closest('[data-change-action]');
+    if (!el) return;
+    const act = el.getAttribute('data-change-action');
+    const arg = el.getAttribute('data-arg');
+    const arg2 = el.getAttribute('data-arg2');
+
+    if (act === 'selectSession') ACTIONS.selectSession(el.value);
+    else if (act === 'setS4Compare') {
+      if (arg === '7') state.s4Compare7Id = el.value;
+      else state.s4Compare6Id = el.value;
+      persist(); renderMain();
+    } else if (act === 'setMicroField') { state[arg] = el.value; persist(); }
+    else if (act === 'setS6Row') { state.s6Worksheet[Number(arg)][arg2] = el.value; persist(); renderMain(); }
+    else if (act === 'setS8Target') { state.s8TargetLvl = Number(el.value); persist(); renderMain(); }
+    else if (act === 'setS8Hw') { state.s8Homework[arg] = el.value; persist(); }
+    else if (act === 'setCompanionStation') { state.companionStation = el.value; persist(); renderModalAndDrawer(); }
+    else if (act === 'adminInviteField') { global.AdminPanelUI.state.inviteDraft[arg] = el.value; }
+    else if (act === 'adminInviteCheck') { global.AdminPanelUI.state.inviteDraft[arg] = Boolean(el.checked); renderModalAndDrawer(); }
+    else if (act === 'adminEditField' && global.AdminPanelUI.state.editDraft) { global.AdminPanelUI.state.editDraft[arg] = el.value; }
+    else if (act === 'adminEditCheck' && global.AdminPanelUI.state.editDraft) { global.AdminPanelUI.state.editDraft[arg] = Boolean(el.checked); renderModalAndDrawer(); }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      activeModal = null;
+      companionOpen = false;
+      renderModalAndDrawer();
+    } else if (e.key === 'Enter' && e.target && e.target.id === 'gate-input') {
+      ACTIONS.unlockGate();
+    } else if (e.key === 'Enter' && e.target && (e.target.id === 'sb-login-email' || e.target.id === 'sb-login-pass')) {
+      ACTIONS.sbLogin();
+    } else if (e.key === 'Enter' && e.target && e.target.id === 'sb-mfa-code') {
+      const btn = document.querySelector('[data-action="sbVerifyMfaGate"]');
+      if (btn) ACTIONS.sbVerifyMfaGate(btn.getAttribute('data-arg'));
+    }
+  });
+
+  // Boot
+  window.addEventListener('DOMContentLoaded', async () => {
+    applyDirectionAndMode();
+
+    if (global.ICOACH_SUPABASE && global.ICOACH_SUPABASE.enabled && global.SupabaseClient) {
+      accessCtx.mode = 'supabase';
+      await global.SupabaseClient.parseUrlAuthTokens();
+      const urlErr = global.SupabaseClient.getAuthUrlError();
+      const sess = await global.SupabaseClient.ensureFreshSession();
+      if (sess) {
+        try {
+          await bootstrapSupabaseUser();
+          return;
+        } catch (e) {
+          await global.SupabaseClient.signOut();
+          renderSupabaseLoginGate(e.message || 'Unable to verify session.');
+          return;
+        }
+      }
+      renderSupabaseLoginGate(urlErr || '');
+      return;
+    }
+
+    const vault = global.ICOACH_VAULT;
+    if (!vault) {
+      renderGate('Vault data file (data/vault.enc.js) failed to load.');
+      return;
+    }
+    if (vault.mode === 'public') {
+      DATA = vault.payload;
+      questionIndex = global.CompanionUI.buildQuestionIndex(DATA);
+      renderApp();
+      return;
+    }
+    const savedPass = global.Storage.getSessionPassphrase();
+    if (savedPass) {
+      const ok = await tryUnlock(savedPass);
+      if (ok) return;
+    }
+    renderGate();
+  });
+})(window);

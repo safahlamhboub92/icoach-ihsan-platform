@@ -4,7 +4,9 @@
   let DATA = null;
   let state = global.Storage.loadState();
   let questionIndex = [];
-  let activeModal = null; // null | 'map' | 'security' | 'admin' | 'trainer'
+  let activeModal = null; // null | 'map' | 'security' | 'admin' | 'trainer' | 'account'
+  let activeView = 'course'; // 'course' | 'admin'
+  let requestedAdminEntry = false;
   let companionOpen = false;
   let toastTimer = null;
   let cloudSyncTimer = null;
@@ -17,6 +19,14 @@
     hasVerifiedMfa: false,
     aal: 'aal1',
   };
+
+  function refreshAdminUI() {
+    if (activeView === 'admin' && accessCtx.mode === 'supabase' && accessCtx.role === 'admin') {
+      renderApp();
+    } else {
+      renderModalAndDrawer();
+    }
+  }
 
   // Leak-free timer handles
   const timers = { triad: null, med: null, breath: null, silence: null, allow: null };
@@ -342,6 +352,14 @@
     questionIndex = global.CompanionUI.buildQuestionIndex(DATA);
     gateMfaEnrollDraft = null;
     document.getElementById('gate-overlay').classList.add('hidden');
+    if (requestedAdminEntry && accessCtx.role === 'admin') {
+      requestedAdminEntry = false;
+      activeView = 'admin';
+      renderApp();
+      global.AdminPanelUI.loadAdminOverview().then(() => { if (activeView === 'admin') renderApp(); });
+      return;
+    }
+    requestedAdminEntry = false;
     renderApp();
   }
 
@@ -432,8 +450,10 @@
     const pct = Math.round((state.activeModule / totalMods) * 100);
     const sessSub = `${ui.sessionLabel} ${sessObj.id}: ${ar ? sessObj.ar : sessObj.en}`;
     const isSb = accessCtx.mode === 'supabase' && accessCtx.profile;
+    const unlockedCount = (accessCtx.unlockedSessions || []).length;
+    const isAdminConsole = isSb && accessCtx.role === 'admin' && activeView === 'admin';
     const roleChip = isSb
-      ? `<span class="user-role-chip" title="${esc(accessCtx.profile.email)}">👤 ${esc(accessCtx.profile.full_name || accessCtx.profile.email)} • ${esc(global.AdminPanelUI.roleLabel(accessCtx.role, ar))}</span>`
+      ? `<button type="button" data-action="openModal" data-arg="account" class="user-role-chip user-role-btn" title="${esc(accessCtx.profile.email)}">👤 ${esc(accessCtx.profile.full_name || accessCtx.profile.email)} • ${esc(global.AdminPanelUI.roleLabel(accessCtx.role, ar))} (${unlockedCount}/10)</button>`
       : '';
 
     document.getElementById('top-header').innerHTML = `
@@ -444,15 +464,16 @@
           </button>
           <div>
             <div dir="ltr" class="brand-title">${ui.brandTitle}</div>
-            <div class="brand-sub">${sessSub}</div>
+            <div class="brand-sub">${isAdminConsole ? (ar ? 'لوحة إدارة المنصة والمستخدمين (Admin Console)' : 'Admin & RBAC Console') : sessSub}</div>
           </div>
         </div>
 
         <div class="header-controls">
           ${roleChip}
-          ${isSb && accessCtx.role === 'admin' ? `<button type="button" data-action="openModal" data-arg="admin" class="hdr-btn-gold">🛡️ ${ar ? 'لوحة الإدارة' : 'Admin'}</button>` : ''}
+          ${isSb && accessCtx.role === 'admin' ? `<button type="button" data-action="toggleAdminView" class="hdr-btn-gold">${isAdminConsole ? '📚 ' + (ar ? 'عرض الدورة' : 'Course View') : '🛡️ ' + (ar ? 'لوحة الإدارة' : 'Admin Console')}</button>` : ''}
           ${isSb && (accessCtx.role === 'admin' || accessCtx.role === 'trainer') ? `<button type="button" data-action="openModal" data-arg="trainer" class="hdr-btn">📊 ${ar ? 'تقدم الدفعات' : 'Cohorts'}</button>` : ''}
 
+          ${!isAdminConsole ? `
           <select class="hdr-select" data-change-action="selectSession" aria-label="Session Switcher">
             ${DATA.sessions.map((s) => {
               const unlocked = isSessionUnlocked(s.id);
@@ -467,13 +488,14 @@
             </button>
           ` : `<span class="user-role-chip">👁️ ${ui.clientMode}</span>`}
           <button type="button" data-action="openCompanion" class="hdr-btn">🧭 ${ui.companionBtn}</button>
+          ` : ''}
           <button type="button" data-action="openModal" data-arg="security" class="hdr-btn">🔐 ${ui.securityBtn}</button>
-          <button type="button" data-action="toggleSound" class="hdr-btn">${state.soundEnabled ? '🔔' : '🔕'}</button>
+          ${!isAdminConsole ? `<button type="button" data-action="toggleSound" class="hdr-btn">${state.soundEnabled ? '🔔' : '🔕'}</button>
 
           <div class="progress-pill">
             <span>${ui.moduleOf.replace('{x}', state.activeModule).replace('{y}', totalMods)}</span>
             <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
-          </div>
+          </div>` : ''}
 
           <button type="button" data-action="toggleLang" class="hdr-btn-gold">${ui.langToggle}</button>
           ${isSb ? `<button type="button" data-action="signOut" class="hdr-btn">🚪 ${ar ? 'خروج' : 'Sign Out'}</button>` : ''}
@@ -483,9 +505,16 @@
   }
 
   function renderModuleNav() {
+    const navEl = document.getElementById('module-nav');
+    if (activeView === 'admin' && accessCtx.mode === 'supabase' && accessCtx.role === 'admin') {
+      navEl.classList.add('hidden');
+      navEl.innerHTML = '';
+      return;
+    }
+    navEl.classList.remove('hidden');
     const ui = DATA.ui[state.lang];
     const mods = DATA.sessionModules[String(state.activeSession)][state.lang];
-    document.getElementById('module-nav').innerHTML = `
+    navEl.innerHTML = `
       <div class="module-nav-inner">
         <div class="session-strip no-scrollbar">
           <span class="small text-gold-lt" style="font-weight:800;white-space:nowrap;">${ui.sessionLabel}:</span>
@@ -564,6 +593,9 @@
     } else if (activeModal === 'trainer' && accessCtx.mode === 'supabase' && (accessCtx.role === 'admin' || accessCtx.role === 'trainer')) {
       modalRoot.innerHTML = global.AdminPanelUI.renderTrainerModal(DATA, state);
       modalRoot.classList.remove('hidden');
+    } else if (activeModal === 'account' && accessCtx.mode === 'supabase' && accessCtx.profile) {
+      modalRoot.innerHTML = global.AdminPanelUI.renderAccountModal(DATA, state, accessCtx);
+      modalRoot.classList.remove('hidden');
     } else {
       modalRoot.classList.add('hidden');
       modalRoot.innerHTML = '';
@@ -595,6 +627,10 @@
 
   function renderMain() {
     const main = document.getElementById('main-content');
+    if (activeView === 'admin' && accessCtx.mode === 'supabase' && accessCtx.role === 'admin') {
+      main.innerHTML = global.AdminPanelUI.renderAdminWorkspace(DATA, state, accessCtx);
+      return;
+    }
     let html = '';
     const s = state.activeSession;
     if (s === 1) html = global.Session1View.render(DATA, state);
@@ -915,6 +951,7 @@
       clearTimeout(cloudSyncTimer);
       DATA = null;
       activeModal = null;
+      activeView = 'course';
       companionOpen = false;
       gateMfaEnrollDraft = null;
       accessCtx = { mode: 'supabase', profile: null, unlockedSessions: [1], role: 'coach', hasVerifiedMfa: false, aal: 'aal1' };
@@ -930,6 +967,7 @@
       clearAllTimers();
       DATA = null;
       activeModal = null;
+      activeView = 'course';
       companionOpen = false;
       global.Storage.setSessionPassphrase('');
       renderModalAndDrawer();
@@ -945,6 +983,7 @@
       state.activeSession = sid;
       state.activeModule = 1;
       activeModal = null;
+      activeView = 'course';
       persist();
       renderApp();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -982,18 +1021,194 @@
       if (state.soundEnabled) global.CoachAudio.playChime(true);
       showToast(DATA.ui[state.lang][state.soundEnabled ? 'soundOn' : 'soundOff']);
     },
+    toggleAdminView: () => {
+      if (accessCtx.mode !== 'supabase' || accessCtx.role !== 'admin') return;
+      clearAllTimers();
+      activeModal = null;
+      companionOpen = false;
+      if (activeView === 'admin') {
+        activeView = 'course';
+        renderApp();
+      } else {
+        activeView = 'admin';
+        renderApp();
+        global.AdminPanelUI.loadAdminOverview().then(() => { if (activeView === 'admin') renderApp(); });
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
     openModal: (arg) => {
+      if (arg === 'admin') {
+        if (accessCtx.mode === 'supabase' && accessCtx.role === 'admin') {
+          activeModal = null;
+          activeView = 'admin';
+          renderApp();
+          global.AdminPanelUI.loadAdminOverview().then(() => { if (activeView === 'admin') renderApp(); });
+        }
+        return;
+      }
       activeModal = arg;
       renderModalAndDrawer();
-      if (arg === 'admin') {
-        global.AdminPanelUI.loadAdminOverview().then(() => { if (activeModal === 'admin') renderModalAndDrawer(); });
-      } else if (arg === 'trainer') {
+      if (arg === 'trainer') {
         global.AdminPanelUI.loadTrainerOverview().then(() => { if (activeModal === 'trainer') renderModalAndDrawer(); });
       }
     },
+    adminCopyBookmarkUrl: () => {
+      const url = `${window.location.origin}${window.location.pathname}?admin=1`;
+      copyText(url);
+      showToast(state.lang === 'ar' ? '✓ تم نسخ رابط لوحة الإدارة المباشر' : '✓ Copied direct Admin Console URL');
+    },
+    adminToggleInviteDrawer: () => {
+      const as = global.AdminPanelUI.state;
+      as.tab = 'users';
+      as.inviteOpen = !as.inviteOpen;
+      as.error = '';
+      refreshAdminUI();
+      if (as.inviteOpen) {
+        const inp = document.getElementById('admin-inv-email');
+        if (inp) inp.focus();
+      }
+    },
+    adminToggleHelp: () => {
+      global.AdminPanelUI.state.helpOpen = !global.AdminPanelUI.state.helpOpen;
+      refreshAdminUI();
+    },
+    adminKpiClick: (arg) => {
+      const as = global.AdminPanelUI.state;
+      as.error = ''; as.notice = '';
+      if (arg === 'all_users') {
+        as.tab = 'users'; as.roleFilter = 'all'; as.statusFilter = 'all'; as.cohortFilter = 'all';
+      } else if (arg === 'pending_invites') {
+        as.tab = 'users'; as.roleFilter = 'all'; as.statusFilter = 'invited'; as.cohortFilter = 'all';
+      } else if (arg === 'cohorts') {
+        as.tab = 'cohorts';
+      } else if (arg === 'mfa') {
+        as.tab = 'mfa';
+      }
+      refreshAdminUI();
+    },
+    adminQuickUnlockAll: async (userId) => {
+      const as = global.AdminPanelUI.state;
+      const fullCohort = as.cohorts.find((c) => Array.isArray(c.unlocked_sessions) && c.unlocked_sessions.length === 10);
+      as.error = ''; as.notice = ''; as.loading = true;
+      refreshAdminUI();
+      try {
+        const patch = fullCohort
+          ? { user_id: userId, cohort_id: fullCohort.id, unlocked_sessions_override: null }
+          : { user_id: userId, unlocked_sessions_override: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] };
+        await global.SupabaseClient.callAdminApi('update_user', patch);
+        as.notice = state.lang === 'ar' ? 'تم فتح المحاضرات الـ 10 للمستخدم.' : 'All 10 sessions unlocked for user.';
+        await global.AdminPanelUI.loadAdminOverview();
+      } catch (e) {
+        as.error = e.message || 'Failed to unlock all sessions.';
+      } finally {
+        as.loading = false;
+        refreshAdminUI();
+      }
+    },
+    adminQuickResetOverride: async (userId) => {
+      const as = global.AdminPanelUI.state;
+      as.error = ''; as.notice = ''; as.loading = true;
+      refreshAdminUI();
+      try {
+        await global.SupabaseClient.callAdminApi('update_user', {
+          user_id: userId,
+          unlocked_sessions_override: null,
+        });
+        as.notice = state.lang === 'ar' ? 'تمت إعادة المستخدم لإعدادات الدفعة.' : 'User reset to cohort default schedule.';
+        await global.AdminPanelUI.loadAdminOverview();
+      } catch (e) {
+        as.error = e.message || 'Reset failed.';
+      } finally {
+        as.loading = false;
+        refreshAdminUI();
+      }
+    },
+    adminQuickToggleStatus: async (userId) => {
+      const as = global.AdminPanelUI.state;
+      const u = as.users.find((x) => x.id === userId);
+      if (!u) return;
+      const nextStatus = u.status === 'suspended' ? 'active' : 'suspended';
+      as.error = ''; as.notice = ''; as.loading = true;
+      refreshAdminUI();
+      try {
+        await global.SupabaseClient.callAdminApi('update_user', {
+          user_id: userId,
+          status: nextStatus,
+        });
+        as.notice = nextStatus === 'suspended'
+          ? (state.lang === 'ar' ? 'تم تعليق الحساب وإبطال جلساته.' : 'Account suspended and sessions revoked.')
+          : (state.lang === 'ar' ? 'تم تفعيل الحساب.' : 'Account activated.');
+        await global.AdminPanelUI.loadAdminOverview();
+      } catch (e) {
+        as.error = e.message || 'Status update failed.';
+      } finally {
+        as.loading = false;
+        refreshAdminUI();
+      }
+    },
+    adminCohortUnlockNext: async (cohortId) => {
+      const as = global.AdminPanelUI.state;
+      const c = as.cohorts.find((x) => x.id === cohortId);
+      if (!c) return;
+      const unlocked = new Set((c.unlocked_sessions || []).map(Number));
+      for (let i = 1; i <= 10; i++) {
+        if (!unlocked.has(i)) { unlocked.add(i); break; }
+      }
+      const nextArr = Array.from(unlocked).sort((a, b) => a - b);
+      as.error = ''; as.notice = ''; as.loading = true;
+      refreshAdminUI();
+      try {
+        await global.SupabaseClient.callAdminApi('upsert_cohort', {
+          id: c.id,
+          name: c.name,
+          notes: c.notes || '',
+          unlocked_sessions: nextArr,
+        });
+        as.notice = state.lang === 'ar' ? `تم تحديث الدفعة: ${nextArr.length}/10 مفتوحة.` : `Cohort updated: ${nextArr.length}/10 sessions unlocked.`;
+        await global.AdminPanelUI.loadAdminOverview();
+      } catch (e) {
+        as.error = e.message || 'Failed to unlock next session.';
+      } finally {
+        as.loading = false;
+        refreshAdminUI();
+      }
+    },
+    adminCohortUnlockAll: async (cohortId) => {
+      const as = global.AdminPanelUI.state;
+      const c = as.cohorts.find((x) => x.id === cohortId);
+      if (!c) return;
+      as.error = ''; as.notice = ''; as.loading = true;
+      refreshAdminUI();
+      try {
+        await global.SupabaseClient.callAdminApi('upsert_cohort', {
+          id: c.id,
+          name: c.name,
+          notes: c.notes || '',
+          unlocked_sessions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        });
+        as.notice = state.lang === 'ar' ? 'تم فتح المحاضرات الـ 10 للدفعة.' : 'All 10 sessions unlocked for cohort.';
+        await global.AdminPanelUI.loadAdminOverview();
+      } catch (e) {
+        as.error = e.message || 'Failed to unlock all sessions.';
+      } finally {
+        as.loading = false;
+        refreshAdminUI();
+      }
+    },
+    adminExportLogsCsv: () => {
+      const csv = global.AdminPanelUI.buildAuditLogsCsv(state.lang === 'ar');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `icoach-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(state.lang === 'ar' ? '✓ تم تصدير سجل التدقيق (CSV)' : '✓ Audit logs exported (CSV)');
+    },
     adminRefresh: () => {
       global.AdminPanelUI.state.notice = '';
-      global.AdminPanelUI.loadAdminOverview().then(() => renderModalAndDrawer());
+      global.AdminPanelUI.loadAdminOverview().then(() => refreshAdminUI());
     },
     trainerRefresh: () => {
       global.AdminPanelUI.loadTrainerOverview().then(() => renderModalAndDrawer());
@@ -1002,27 +1217,27 @@
       global.AdminPanelUI.state.tab = arg;
       global.AdminPanelUI.state.error = '';
       global.AdminPanelUI.state.notice = '';
-      renderModalAndDrawer();
+      refreshAdminUI();
     },
     adminSetRoleFilter: (arg) => {
       global.AdminPanelUI.state.roleFilter = arg;
-      renderModalAndDrawer();
+      refreshAdminUI();
     },
     toggleInviteOverrideSession: (arg) => {
       const d = global.AdminPanelUI.state.inviteDraft;
       d.unlocked_sessions_override = global.AdminPanelUI.toggleInArray(d.unlocked_sessions_override, arg);
-      renderModalAndDrawer();
+      refreshAdminUI();
     },
     toggleEditOverrideSession: (arg) => {
       const d = global.AdminPanelUI.state.editDraft;
       if (!d) return;
       d.unlocked_sessions_override = global.AdminPanelUI.toggleInArray(d.unlocked_sessions_override, arg);
-      renderModalAndDrawer();
+      refreshAdminUI();
     },
     toggleCohortSession: (arg) => {
       const cd = global.AdminPanelUI.state.cohortDraft;
       cd.unlocked_sessions = global.AdminPanelUI.toggleInArray(cd.unlocked_sessions, arg);
-      renderModalAndDrawer();
+      refreshAdminUI();
     },
     adminCohortPreset: (arg) => {
       const map = {
@@ -1032,7 +1247,7 @@
         '1-10': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
       };
       global.AdminPanelUI.state.cohortDraft.unlocked_sessions = map[arg] || [1];
-      renderModalAndDrawer();
+      refreshAdminUI();
     },
     adminSubmitInvite: async () => {
       const as = global.AdminPanelUI.state;
@@ -1040,7 +1255,7 @@
       as.error = '';
       as.notice = '';
       as.loading = true;
-      renderModalAndDrawer();
+      refreshAdminUI();
       try {
         await global.SupabaseClient.callAdminApi('invite_user', {
           email: d.email,
@@ -1052,19 +1267,20 @@
           redirect_to: `${window.location.origin}${window.location.pathname}`,
         });
         as.inviteDraft = { email: '', full_name: '', role: 'coach', cohort_id: d.cohort_id || '', require_mfa: false, useOverride: false, unlocked_sessions_override: [1] };
+        as.inviteOpen = false;
         as.notice = state.lang === 'ar' ? 'تم إرسال دعوة البريد الإلكتروني بنجاح.' : 'Email invite sent successfully.';
         await global.AdminPanelUI.loadAdminOverview();
       } catch (e) {
         as.error = e.message || 'Invite failed.';
       } finally {
         as.loading = false;
-        renderModalAndDrawer();
+        refreshAdminUI();
       }
     },
     adminResendInvite: async (userId) => {
       const as = global.AdminPanelUI.state;
       as.error = ''; as.notice = ''; as.loading = true;
-      renderModalAndDrawer();
+      refreshAdminUI();
       try {
         await global.SupabaseClient.callAdminApi('resend_invite', {
           user_id: userId,
@@ -1076,7 +1292,7 @@
         as.error = e.message || 'Resend failed.';
       } finally {
         as.loading = false;
-        renderModalAndDrawer();
+        refreshAdminUI();
       }
     },
     adminStartEditUser: (userId) => {
@@ -1093,19 +1309,19 @@
         useOverride: Array.isArray(u.unlocked_sessions_override),
         unlocked_sessions_override: Array.isArray(u.unlocked_sessions_override) ? [...u.unlocked_sessions_override] : [1],
       };
-      renderModalAndDrawer();
+      refreshAdminUI();
     },
     adminCancelEditUser: () => {
       global.AdminPanelUI.state.editingUserId = null;
       global.AdminPanelUI.state.editDraft = null;
-      renderModalAndDrawer();
+      refreshAdminUI();
     },
     adminSaveEditUser: async () => {
       const as = global.AdminPanelUI.state;
       if (!as.editingUserId || !as.editDraft) return;
       const d = as.editDraft;
       as.error = ''; as.notice = ''; as.loading = true;
-      renderModalAndDrawer();
+      refreshAdminUI();
       try {
         await global.SupabaseClient.callAdminApi('update_user', {
           user_id: as.editingUserId,
@@ -1124,16 +1340,16 @@
         as.error = e.message || 'Update failed.';
       } finally {
         as.loading = false;
-        renderModalAndDrawer();
+        refreshAdminUI();
       }
     },
-    adminAskDeleteUser: (userId) => { global.AdminPanelUI.state.confirmDeleteUserId = userId; renderModalAndDrawer(); },
-    adminCancelDeleteUser: () => { global.AdminPanelUI.state.confirmDeleteUserId = null; renderModalAndDrawer(); },
+    adminAskDeleteUser: (userId) => { global.AdminPanelUI.state.confirmDeleteUserId = userId; refreshAdminUI(); },
+    adminCancelDeleteUser: () => { global.AdminPanelUI.state.confirmDeleteUserId = null; refreshAdminUI(); },
     adminConfirmDeleteUser: async (userId) => {
       const as = global.AdminPanelUI.state;
       as.confirmDeleteUserId = null;
       as.error = ''; as.notice = ''; as.loading = true;
-      renderModalAndDrawer();
+      refreshAdminUI();
       try {
         await global.SupabaseClient.callAdminApi('delete_user', { user_id: userId });
         as.notice = state.lang === 'ar' ? 'تم حذف المستخدم وتسجيل العملية.' : 'User deleted and audited.';
@@ -1142,7 +1358,7 @@
         as.error = e.message || 'Delete failed.';
       } finally {
         as.loading = false;
-        renderModalAndDrawer();
+        refreshAdminUI();
       }
     },
     adminEditCohort: (cohortId) => {
@@ -1155,19 +1371,19 @@
         notes: c.notes || '',
         unlocked_sessions: Array.isArray(c.unlocked_sessions) ? [...c.unlocked_sessions] : [1],
       };
-      renderModalAndDrawer();
+      refreshAdminUI();
     },
     adminResetCohortForm: () => {
       const as = global.AdminPanelUI.state;
       as.editingCohortId = null;
       as.cohortDraft = { name: '', notes: '', unlocked_sessions: [1] };
-      renderModalAndDrawer();
+      refreshAdminUI();
     },
     adminSaveCohort: async () => {
       const as = global.AdminPanelUI.state;
       const cd = as.cohortDraft;
       as.error = ''; as.notice = ''; as.loading = true;
-      renderModalAndDrawer();
+      refreshAdminUI();
       try {
         await global.SupabaseClient.callAdminApi('upsert_cohort', {
           id: as.editingCohortId || undefined,
@@ -1183,16 +1399,16 @@
         as.error = e.message || 'Cohort save failed.';
       } finally {
         as.loading = false;
-        renderModalAndDrawer();
+        refreshAdminUI();
       }
     },
-    adminAskDeleteCohort: (id) => { global.AdminPanelUI.state.confirmDeleteCohortId = id; renderModalAndDrawer(); },
-    adminCancelDeleteCohort: () => { global.AdminPanelUI.state.confirmDeleteCohortId = null; renderModalAndDrawer(); },
+    adminAskDeleteCohort: (id) => { global.AdminPanelUI.state.confirmDeleteCohortId = id; refreshAdminUI(); },
+    adminCancelDeleteCohort: () => { global.AdminPanelUI.state.confirmDeleteCohortId = null; refreshAdminUI(); },
     adminConfirmDeleteCohort: async (id) => {
       const as = global.AdminPanelUI.state;
       as.confirmDeleteCohortId = null;
       as.error = ''; as.notice = ''; as.loading = true;
-      renderModalAndDrawer();
+      refreshAdminUI();
       try {
         await global.SupabaseClient.callAdminApi('delete_cohort', { id });
         as.notice = state.lang === 'ar' ? 'تم حذف الدفعة.' : 'Cohort deleted.';
@@ -1201,7 +1417,7 @@
         as.error = e.message || 'Delete cohort failed.';
       } finally {
         as.loading = false;
-        renderModalAndDrawer();
+        refreshAdminUI();
       }
     },
     adminStartEnrollMfa: async () => {
@@ -1212,11 +1428,11 @@
       } catch (e) {
         as.error = e.message || 'Enroll TOTP failed.';
       }
-      renderModalAndDrawer();
+      refreshAdminUI();
     },
     adminCancelEnrollMfa: () => {
       global.AdminPanelUI.state.mfaEnrollDraft = null;
-      renderModalAndDrawer();
+      refreshAdminUI();
     },
     adminVerifyEnrollMfa: async (factorId) => {
       const as = global.AdminPanelUI.state;
@@ -1232,7 +1448,7 @@
       } catch (e) {
         as.error = e.message || 'Invalid verification code.';
       }
-      renderModalAndDrawer();
+      refreshAdminUI();
     },
     adminUnenrollMfa: async (factorId) => {
       const as = global.AdminPanelUI.state;
@@ -1244,7 +1460,7 @@
       } catch (e) {
         as.error = e.message || 'Remove 2FA failed.';
       }
-      renderModalAndDrawer();
+      refreshAdminUI();
     },
     closeModal: () => { activeModal = null; renderModalAndDrawer(); },
     openCompanion: () => { companionOpen = true; renderModalAndDrawer(); },
@@ -1563,7 +1779,7 @@
     else if (act === 'adminCohortField') { global.AdminPanelUI.state.cohortDraft[arg] = val; }
     else if (act === 'adminSearchUsers') {
       global.AdminPanelUI.state.searchQuery = val;
-      renderModalAndDrawer();
+      refreshAdminUI();
       const inp = document.querySelector('[data-input-action="adminSearchUsers"]');
       if (inp) { inp.focus(); inp.setSelectionRange(val.length, val.length); }
     }
@@ -1596,9 +1812,35 @@
     else if (act === 'setS8Hw') { state.s8Homework[arg] = el.value; persist(); }
     else if (act === 'setCompanionStation') { state.companionStation = el.value; persist(); renderModalAndDrawer(); }
     else if (act === 'adminInviteField') { global.AdminPanelUI.state.inviteDraft[arg] = el.value; }
-    else if (act === 'adminInviteCheck') { global.AdminPanelUI.state.inviteDraft[arg] = Boolean(el.checked); renderModalAndDrawer(); }
+    else if (act === 'adminInviteCheck') { global.AdminPanelUI.state.inviteDraft[arg] = Boolean(el.checked); refreshAdminUI(); }
     else if (act === 'adminEditField' && global.AdminPanelUI.state.editDraft) { global.AdminPanelUI.state.editDraft[arg] = el.value; }
-    else if (act === 'adminEditCheck' && global.AdminPanelUI.state.editDraft) { global.AdminPanelUI.state.editDraft[arg] = Boolean(el.checked); renderModalAndDrawer(); }
+    else if (act === 'adminEditCheck' && global.AdminPanelUI.state.editDraft) { global.AdminPanelUI.state.editDraft[arg] = Boolean(el.checked); refreshAdminUI(); }
+    else if (act === 'adminStatusFilter') { global.AdminPanelUI.state.statusFilter = el.value; refreshAdminUI(); }
+    else if (act === 'adminCohortFilter') { global.AdminPanelUI.state.cohortFilter = el.value; refreshAdminUI(); }
+    else if (act === 'adminQuickRole') {
+      const as = global.AdminPanelUI.state;
+      as.error = ''; as.notice = ''; as.loading = true;
+      refreshAdminUI();
+      global.SupabaseClient.callAdminApi('update_user', { user_id: arg, role: el.value })
+        .then(() => {
+          as.notice = state.lang === 'ar' ? 'تم تحديث دور المستخدم.' : 'User role updated.';
+          return global.AdminPanelUI.loadAdminOverview();
+        })
+        .catch((err) => { as.error = err.message || 'Role update failed.'; })
+        .finally(() => { as.loading = false; refreshAdminUI(); });
+    }
+    else if (act === 'adminQuickCohort') {
+      const as = global.AdminPanelUI.state;
+      as.error = ''; as.notice = ''; as.loading = true;
+      refreshAdminUI();
+      global.SupabaseClient.callAdminApi('update_user', { user_id: arg, cohort_id: el.value || null })
+        .then(() => {
+          as.notice = state.lang === 'ar' ? 'تم تحديث دفعة المستخدم.' : 'User cohort updated.';
+          return global.AdminPanelUI.loadAdminOverview();
+        })
+        .catch((err) => { as.error = err.message || 'Cohort update failed.'; })
+        .finally(() => { as.loading = false; refreshAdminUI(); });
+    }
   });
 
   document.addEventListener('keydown', (e) => {
@@ -1619,6 +1861,11 @@
   // Boot
   window.addEventListener('DOMContentLoaded', async () => {
     applyDirectionAndMode();
+
+    const params = new URLSearchParams(window.location.search || '');
+    if (params.get('admin') === '1' || window.location.hash === '#admin') {
+      requestedAdminEntry = true;
+    }
 
     if (global.ICOACH_SUPABASE && global.ICOACH_SUPABASE.enabled && global.SupabaseClient) {
       accessCtx.mode = 'supabase';

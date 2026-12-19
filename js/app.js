@@ -1600,16 +1600,30 @@
     setS3SimTurn: (arg) => { state.s3TriadSimTurn = Math.max(0, Math.min(2, Number(arg))); persist(); renderMain(); },
     answerS3Sim: (arg) => {
       if (!state.s3TriadSimAnswers) state.s3TriadSimAnswers = {};
-      const key = `${state.s3TriadSimRole || 'coach'}-${Number(state.s3TriadSimTurn || 0)}`;
+      const stIdx = Number(state.s3AssignedStation || 0) % 7;
+      const key = `${stIdx}-${state.s3TriadSimRole || 'coach'}-${Number(state.s3TriadSimTurn || 0)}`;
       state.s3TriadSimAnswers[key] = Number(arg);
       persist(); renderMain();
     },
     resetS3Sim: () => {
+      const stIdx = Number(state.s3AssignedStation || 0) % 7;
+      const role = state.s3TriadSimRole || 'coach';
+      if (state.s3TriadSimAnswers) {
+        [0, 1, 2].forEach((ti) => { delete state.s3TriadSimAnswers[`${stIdx}-${role}-${ti}`]; });
+      }
       state.s3TriadSimTurn = 0;
-      state.s3TriadSimAnswers = {};
       persist(); renderMain();
     },
-    spinTriadStation: () => { state.s3AssignedStation = Math.floor(Math.random() * 7); persist(); renderMain(); },
+    setS3StationBtn: (arg) => {
+      state.s3AssignedStation = Number(arg) % 7;
+      state.s3TriadSimTurn = 0;
+      persist(); renderMain();
+    },
+    spinTriadStation: () => {
+      state.s3AssignedStation = Math.floor(Math.random() * 7);
+      state.s3TriadSimTurn = 0;
+      persist(); renderMain();
+    },
     toggleTriadTimer,
     resetTriadTimer: () => { clearInterval(timers.triad); timers.triad = null; state.s3TriadRunning = false; state.s3TriadSec = 1200; renderMain(); },
     toggleS3Obs: (arg) => { state.s3ObsChecks[String(arg)] = !state.s3ObsChecks[String(arg)]; persist(); renderMain(); },
@@ -1849,7 +1863,7 @@
     const arg2 = el.getAttribute('data-arg2');
 
     if (act === 'selectSession') ACTIONS.selectSession(el.value);
-    else if (act === 'setS3Station') { state.s3AssignedStation = Number(el.value); persist(); renderMain(); }
+    else if (act === 'setS3Station') { state.s3AssignedStation = Number(el.value) % 7; state.s3TriadSimTurn = 0; persist(); renderMain(); }
     else if (act === 'setS4Compare') {
       if (arg === '7') state.s4Compare7Id = el.value;
       else state.s4Compare6Id = el.value;

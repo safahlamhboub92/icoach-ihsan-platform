@@ -579,118 +579,14 @@
     const simRole = state.s3TriadSimRole || 'coach';
     const simTurn = Number(state.s3TriadSimTurn || 0);
     const simAnswers = state.s3TriadSimAnswers || {};
-    const simTurnsData = ar ? {
-      coach: [
-        { scene: 'العميل: «أقول إنني متوكل، لكنني لا أنام وأراقب كل تفصيلة حتى لا أفشل.»', q: 'ما أفضل سؤال كوتشنج إحسان الآن؟', opts: [
-          { l: '«اعمل جدول مراقبة يومي أدق لتطمئن.»', ok: false, fb: 'حل سطحي يغذّي القلق والسيطرة ولا يعالج الفجوة.' },
-          { l: '«الرزق مكتوب، يجب أن تتوقف عن القلق فوراً.»', ok: false, fb: 'فخ وعظ وتوجيه مباشر يغلق مساحة استكشاف المشاعر.' },
-          { l: '«بعد أن تأخذ بالأسباب، ما الذي يجعل التسليم صعباً على قلبك الآن؟»', ok: true, fb: 'ممتاز! يربط الأخذ بالأسباب بالتوكل بلطف وبدون أحكام.' }
-        ]},
-        { scene: 'سكت العميل 4 ثوانٍ وبدا متأثراً بعد سؤالك.', q: 'كيف تتصرف ككوتش حاضر؟', opts: [
-          { l: 'تملأ الصمت فوراً بسؤال جديد لتخفيف التوتر.', ok: false, fb: 'القلق من الصمت يقطع لحظة وعي عميقة.' },
-          { l: 'تلتزم بصمت الـ 5 ثوانٍ الداعم وتترك له مساحة الإدراك.', ok: true, fb: 'رائع! الصمت الذهبي من أقوى أدوات الحضور (كفاءة ICF).' },
-          { l: 'تطمئنه بسرعة: «كلنا نمر بنفس الشيء».', ok: false, fb: 'طمأنة متسرعة تخطف تجربة العميل الخاصة.' }
-        ]},
-        { scene: 'قال العميل: «أعتقد أنني أخاف أن أضيع كل ما بنيته.»', q: 'ما أقوى سؤال ختامي للخطوة العملية؟', opts: [
-          { l: '«ما أصغر خطوة تسليم وعمل متوازن تجربها هذا الأسبوع؟»', ok: true, fb: 'إتقان كامل! خطوة صغيرة محددة ومرتبطة بوعي العميل نفسه.' },
-          { l: '«غيّر نمط حياتك بالكامل من الغد.»', ok: false, fb: 'هدف ضخم وغير واقعي يولّد تسويفاً وإحباطاً.' },
-          { l: '«سأعطيك 5 تمارين جاهزة تلتزم بها يومياً.»', ok: false, fb: 'تحويل الجلسة لتوجيه يُضعف ملكية العميل لخطته.' }
-        ]}
-      ],
-      observer: [
-        { scene: 'سمعت الكوتش يقول: «لا تقلق، ربنا يختبرك فقط اصبر».', q: 'ما أدق ملاحظة للمراقب الصامت؟', opts: [
-          { l: 'ممتاز — تذكير روحي مباشر وفي محله.', ok: false, fb: 'انتبه: فرض معنى جاهز يغلق مساحة التعبير عن الألم.' },
-          { l: 'ظهر فخ الوعظ؛ يحتاج الكوتش للاستئذان والعودة لسؤال مفتوح.', ok: true, fb: 'دقيق! المراقب الواعي يلتقط التحول من الاستكشاف إلى التوجيه.' },
-          { l: 'أقاطع الجلسة فوراً وأصحح الكوتش أمام العميل.', ok: false, fb: 'المراقب صامت تماماً أثناء الجلسة ويشارك ملاحظاته في وقت التقييم.' }
-        ]},
-        { scene: 'لاحظت أن العميل قال «أعرف الصواب لكن أؤجله دائماً».', q: 'ماذا تدوّن في بطاقة المراقبة؟', opts: [
-          { l: 'إشارة واضحة لفجوة بين الباطن والظاهر تستحق الاستكشاف.', ok: true, fb: 'ملاحظة ذهبية! هذه إحدى العلامات الثلاث للصراع الداخلي.' },
-          { l: 'العميل غير جاد ويجب إنهاء الجلسة.', ok: false, fb: 'حكم مسبق يتعارض مع عقلية الكوتش.' },
-          { l: 'تجاهل العبارة لأنها ليست خطة عمل.', ok: false, fb: 'تجاهل الإشارة يفوّت جذر التعطل الحقيقي.' }
-        ]},
-        { scene: 'حان وقت التغذية الراجعة (3 دقائق).', q: 'بأي أسلوب تقدّم ملاحظتك للكوتش؟', opts: [
-          { l: 'تبدأ بنقد كل الأخطاء بسرعة قبل انتهاء الوقت.', ok: false, fb: 'النقد الحاد يرفع الدفاعية ويقلل التعلم.' },
-          { l: 'تذكر أقوى سؤال أولاً ثم نقطة تطوير واحدة محددة بلطف.', ok: true, fb: 'ممتاز! توازن مهني يدعم ثقة الكوتش ونموه.' },
-          { l: 'تكتفي بقول «أداء رائع» دون ملاحظات محددة.', ok: false, fb: 'المجاملة العامة لا تبني مهارة عملية.' }
-        ]}
-      ],
-      client: [
-        { scene: 'تأمل هذا السؤال: «لو نظرت لهذا القلق كرسالة، ما القيمة التي يطلب حمايتها؟»', q: 'ما الشعور أو الإدراك الأقرب لتجربتك الحقيقية؟', opts: [
-          { l: 'أحمي شعوري بالأمان والاستقرار وأحمله وحدي.', ok: true, fb: 'وعي عميق! رؤية الاحتياج خلف القلق تفتح باب التوكل.' },
-          { l: 'أريد حلاً سحرياً يخفي الشعور فوراً.', ok: false, fb: 'الرغبة في الإخفاء السريع تمنعك من سماع رسالة الشعور.' },
-          { l: 'لا أعرف، فقط أريد قائمة مهام.', ok: false, fb: 'القفز للمهام قبل الوعي يعيد نفس دائرة الضغط.' }
-        ]},
-        { scene: 'بعد الصمت الداعم، ماذا لاحظت في جسدك؟', q: 'اختر الاستجابة الأصدق الآن:', opts: [
-          { l: 'خفّ توتر الصدر قليلاً عندما لم يُحكم عليّ.', ok: true, fb: 'جميل! الأمان النفسي والحضور يهدّئان الجهاز العصبي.' },
-          { l: 'شعرت أنني يجب أن أُرضي الكوتش بإجابة مثالية.', ok: false, fb: 'ملاحظة مهمة لمشاركتها بصراحة؛ العميل لا يُمتحن.' },
-          { l: 'انشغلت بتجهيز العذر القادم.', ok: false, fb: 'التأمل الداخلي يبدأ بالتوقف عن التبرير.' }
-        ]},
-        { scene: 'الختام: خطوتك الصغيرة المرتبطة بعادة.', q: 'أي صياغة أكثر واقعية؟', opts: [
-          { l: '«بعد صلاة العصر: 5 دقائق بلا موبايل لكتابة نعمة وتفويض هم اليوم.»', ok: true, fb: 'ممتازة! محددة، صغيرة لا تفشل، ومرتبطة بعادة ثابتة.' },
-          { l: '«سأكون هادئاً دائماً من الغد.»', ok: false, fb: 'عامة جداً ولا تقاس عملياً.' },
-          { l: '«سأقرأ 4 كتب خلال أسبوع.»', ok: false, fb: 'مجهدة وقد تُعيد الشعور بالتقصير.' }
-        ]}
-      ]
-    } : {
-      coach: [
-        { scene: 'Client: "I say I trust Allah, yet I can\'t sleep and micromanage every detail so I won\'t fail."', q: 'Which Ihsan coaching question fits best now?', opts: [
-          { l: '"Build a tighter daily checklist so you feel in control."', ok: false, fb: 'Surface fix feeding hyper-control rather than resolving the gap.' },
-          { l: '"Provision is written — stop worrying right now."', ok: false, fb: 'Preaching trap that closes down emotional exploration.' },
-          { l: '"After taking your practical steps, what makes surrendering the rest feel hard right now?"', ok: true, fb: 'Spot on! Bridges practical effort with Tawakkul gently.' }
-        ]},
-        { scene: 'The client pauses quietly for 4 seconds, visibly moved.', q: 'What does a present coach do?', opts: [
-          { l: 'Fill the silence immediately with a new question.', ok: false, fb: 'Discomfort with silence cuts off emerging insight.' },
-          { l: 'Hold 5 seconds of grounded silence for reflection.', ok: true, fb: 'Masterful! Golden silence unlocks deeper self-awareness.' },
-          { l: 'Reassure quickly: "Everyone feels that way."', ok: false, fb: 'Premature reassurance bypasses the client\'s lived moment.' }
-        ]},
-        { scene: 'Client: "I think I\'m terrified of losing everything I built."', q: 'Choose the strongest closing step question:', opts: [
-          { l: '"What tiny balanced act of effort + surrender can you practice this week?"', ok: true, fb: 'Excellent! Specific, small, and client-owned.' },
-          { l: '"Overhaul your entire schedule starting tomorrow."', ok: false, fb: 'Too big — invites procrastination.' },
-          { l: '"Here are 5 daily tasks I want you to complete."', ok: false, fb: 'Directive advice weakens client ownership.' }
-        ]}
-      ],
-      observer: [
-        { scene: 'You hear the coach say: "Don\'t worry, God is testing you — just be patient."', q: 'Best Silent Observer note?', opts: [
-          { l: '"Great — timely spiritual reminder."', ok: false, fb: 'Imposing meaning shuts down the client\'s emotional expression.' },
-          { l: '"Preaching trap appeared; suggest asking permission + open inquiry."', ok: true, fb: 'Accurate! Spots the shift from inquiry to directing.' },
-          { l: '"Interrupt immediately and correct the coach."', ok: false, fb: 'Observers stay completely silent until debrief.' }
-        ]},
-        { scene: 'The client says: "I know what I should do, yet I keep avoiding it."', q: 'What do you capture on your scorecard?', opts: [
-          { l: '"Clear Inner-Outer gap cue worth exploring gently."', ok: true, fb: 'Golden observation — one of the 3 conflict signs.' },
-          { l: '"Client lacks commitment."', ok: false, fb: 'Judgmental label against coaching mindset.' },
-          { l: '"Ignore it and focus only on tasks."', ok: false, fb: 'Misses the root of the stuck pattern.' }
-        ]},
-        { scene: 'Debrief window begins (3 min).', q: 'How do you deliver feedback?', opts: [
-          { l: 'List every mistake quickly before time runs out.', ok: false, fb: 'Heavy critique triggers defensiveness.' },
-          { l: 'Lead with the strongest question + one gentle growth edge.', ok: true, fb: 'Balanced, supportive ICF-aligned feedback.' },
-          { l: 'Just say "Great job!" with no specifics.', ok: false, fb: 'Vague praise doesn\'t grow skill.' }
-        ]}
-      ],
-      client: [
-        { scene: 'Reflect on: "If this anxiety were protecting a core value, what would it be?"', q: 'Which reflection feels most honest?', opts: [
-          { l: '"I\'m trying to protect safety all by myself."', ok: true, fb: 'Deep clarity! Naming the need opens space for Tawakkul.' },
-          { l: '"I just want a quick trick to stop feeling it."', ok: false, fb: 'Quick suppression blocks the deeper message.' },
-          { l: '"Skip feelings and give me a checklist."', ok: false, fb: 'Rushing to tasks often repeats the stress cycle.' }
-        ]},
-        { scene: 'After calm silence, what shifts inside?', q: 'Pick the truest response:', opts: [
-          { l: '"My chest softens slightly when I feel unjudged."', ok: true, fb: 'Psychological safety and presence regulate the nervous system.' },
-          { l: '"I must give the coach the perfect answer."', ok: false, fb: 'Worth naming openly — coaching is not an exam.' },
-          { l: '"I start rehearsing excuses."', ok: false, fb: 'Awareness begins when we pause defending.' }
-        ]},
-        { scene: 'Closing: tiny habit-anchored micro-step.', q: 'Which commitment sticks best?', opts: [
-          { l: '"After Asr prayer: 5 phone-free minutes to note 1 blessing & surrender today\'s worry."', ok: true, fb: 'Specific, tiny, habit-anchored, and sustainable.' },
-          { l: '"Be calm all the time starting tomorrow."', ok: false, fb: 'Too vague to measure or sustain.' },
-          { l: '"Read 4 books this week."', ok: false, fb: 'Overwhelming and risks guilt.' }
-        ]}
-      ]
-    };
-    const roleTurns = simTurnsData[simRole] || simTurnsData.coach;
-    const curTurn = roleTurns[Math.min(simTurn, roleTurns.length - 1)];
-    const simKey = `${simRole}-${simTurn}`;
+    const simCase = global.TriadCases.getCase(stIdx, state.lang);
+    const roleTurns = (simCase && simCase.turns && simCase.turns[simRole]) || [];
+    const curTurn = roleTurns[Math.min(simTurn, Math.max(0, roleTurns.length - 1))];
+    const simKey = `${stIdx}-${simRole}-${simTurn}`;
     const simPicked = simAnswers[simKey];
     let simScore = 0;
     roleTurns.forEach((tr, ti) => {
-      const pIdx = simAnswers[`${simRole}-${ti}`];
+      const pIdx = simAnswers[`${stIdx}-${simRole}-${ti}`];
       if (pIdx !== undefined && tr.opts[pIdx] && tr.opts[pIdx].ok) simScore += 1;
     });
 
@@ -723,34 +619,54 @@
             </div>
           </div>
 
-          <div class="dark-card row-between" style="gap:10px;flex-wrap:wrap;">
-            <div class="row-wrap" style="gap:8px;">
-              <span class="small text-gold-lt" style="font-weight:800;">${ar ? 'المنزلة المعيّنة:' : 'Assigned Station:'}</span>
-              <span class="badge" style="background:var(--gold-royal);color:#FFF;font-size:13px;padding:5px 12px;">✦ ${curStation.name}</span>
+          <div class="dark-card stack-sm">
+            <div class="row-between" style="gap:10px;flex-wrap:wrap;">
+              <div class="row-wrap" style="gap:8px;">
+                <span class="small text-gold-lt" style="font-weight:800;">${ar ? 'المنزلة المعيّنة:' : 'Assigned Station:'}</span>
+                <span class="badge" style="background:var(--gold-royal);color:#FFF;font-size:13px;padding:5px 12px;">✦ ${curStation.name}</span>
+              </div>
+              <div class="row-wrap" style="gap:6px;">
+                <select class="select admin-quick-select" data-change-action="setS3Station" aria-label="Station">
+                  ${stList.map((s, i) => `<option value="${i}" ${stIdx === i ? 'selected' : ''}>${s.name}</option>`).join('')}
+                </select>
+                <button type="button" data-action="spinTriadStation" class="btn btn-gold">🎲 ${ar ? 'منزلة عشوائية' : 'Random'}</button>
+              </div>
             </div>
-            <div class="row-wrap" style="gap:6px;">
-              <select class="select admin-quick-select" data-change-action="setS3Station" aria-label="Station">
-                ${stList.map((s, i) => `<option value="${i}" ${stIdx === i ? 'selected' : ''}>${s.name}</option>`).join('')}
-              </select>
-              <button type="button" data-action="spinTriadStation" class="btn btn-gold">🎲 ${ar ? 'منزلة عشوائية' : 'Random'}</button>
+            <div class="row-wrap" style="gap:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.12);">
+              ${stList.map((s, i) => {
+                const doneAll = [0, 1, 2].every((ti) => simAnswers[`${i}-${simRole}-${ti}`] !== undefined);
+                const isAct = stIdx === i;
+                return `
+                  <button type="button" data-action="setS3StationBtn" data-arg="${i}"
+                    class="btn ${isAct ? 'btn-gold' : (doneAll ? 'btn-emerald' : 'btn-dark')}"
+                    style="padding:4px 10px;font-size:11.5px;">
+                    ${s.name}${doneAll ? ' ✓' : ''}
+                  </button>
+                `;
+              }).join('')}
             </div>
           </div>
 
           ${triadMode === 'sim' ? `
             <div class="stack-md">
+              <div class="gold-card stack-sm" style="padding:12px 14px;">
+                <strong class="small" style="color:var(--slate-dark);">✦ ${simCase.title}</strong>
+                <div class="small muted" style="font-weight:600;">${simCase.context}</div>
+              </div>
+
               <div class="row-between" style="flex-wrap:wrap;gap:8px;">
                 <div class="row-wrap" style="gap:6px;">
                   <button type="button" data-action="setS3SimRole" data-arg="coach" class="btn ${simRole === 'coach' ? 'btn-dark' : 'btn-cream'}">1. ${ar ? 'دور الكوتش' : 'Coach'}</button>
                   <button type="button" data-action="setS3SimRole" data-arg="client" class="btn ${simRole === 'client' ? 'btn-dark' : 'btn-cream'}">2. ${ar ? 'دور العميل' : 'Client'}</button>
                   <button type="button" data-action="setS3SimRole" data-arg="observer" class="btn ${simRole === 'observer' ? 'btn-dark' : 'btn-cream'}">3. ${ar ? 'المراقب الصامت' : 'Silent Observer'}</button>
                 </div>
-                <span class="badge badge-emerald">${ar ? 'النتيجة:' : 'Score:'} ${simScore} / 3</span>
+                <span class="badge badge-emerald">${curStation.name} • ${ar ? 'النتيجة:' : 'Score:'} ${simScore} / 3</span>
               </div>
 
               <div class="stepper-row">
                 ${[0, 1, 2].map((ti) => `
                   <button type="button" data-action="setS3SimTurn" data-arg="${ti}"
-                    class="btn ${simTurn === ti ? 'btn-gold' : (simAnswers[`${simRole}-${ti}`] !== undefined ? 'btn-emerald' : 'btn-cream')}"
+                    class="btn ${simTurn === ti ? 'btn-gold' : (simAnswers[`${stIdx}-${simRole}-${ti}`] !== undefined ? 'btn-emerald' : 'btn-cream')}"
                     style="flex:1;">${ar ? `الجولة ${ti + 1}` : `Turn ${ti + 1}`}</button>
                 `).join('')}
               </div>

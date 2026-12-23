@@ -564,7 +564,7 @@
     gateMfaEnrollDraft = null;
     document.getElementById('gate-overlay').classList.add('hidden');
     document.body.classList.add('content-protected');
-    global.Security.renderWatermark(`${profile.full_name ? profile.full_name + ' • ' : ''}${profile.email} • i Coach`);
+    global.Security.renderWatermark(`${profile.full_name ? profile.full_name + ' • ' : ''}${profile.email} • ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`);
     if (requestedAdminEntry && accessCtx.role === 'admin') {
       requestedAdminEntry = false;
       activeView = 'admin';

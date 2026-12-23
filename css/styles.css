@@ -905,6 +905,11 @@ body.client-mode .top-header { border-bottom-color: #34D399; }
 /* =========================================================================
    Content Protection: Anti-Copy, Watermark, Privacy Curtain & Print Block
    ========================================================================= */
+body.content-protected,
+body.content-protected * {
+  -webkit-touch-callout: none !important;
+}
+
 body.content-protected {
   user-select: none;
   -webkit-user-select: none;
@@ -952,7 +957,7 @@ body.content-protected [data-action="downloadS4Wheel"] {
   align-items: center;
   justify-items: center;
   overflow: hidden;
-  opacity: 0.095;
+  opacity: 0.14;
 }
 
 .watermark-layer .wm-stamp {
@@ -964,6 +969,15 @@ body.content-protected [data-action="downloadS4Wheel"] {
   letter-spacing: 0.4px;
   user-select: none;
   -webkit-user-select: none;
+}
+
+@media (max-width: 640px) {
+  .watermark-layer {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .watermark-layer .wm-stamp {
+    font-size: 11px;
+  }
 }
 
 .privacy-curtain {
@@ -1494,7 +1508,7 @@ html[data-theme="dark"] .watermark-layer .wm-stamp {
 }
 
 html[data-theme="dark"] .watermark-layer {
-  opacity: 0.065;
+  opacity: 0.11;
 }
 
 html[data-theme="dark"] .tools-pattern-card-active,

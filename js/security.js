@@ -466,6 +466,29 @@
     window.addEventListener('afterprint', () => {
       if (document.hasFocus()) hidePrivacyCurtain();
     });
+
+    // Mobile screenshot deterrents: Android 3-finger screenshot gesture & app-switcher transitions
+    document.addEventListener('touchstart', (e) => {
+      if (!isProtected()) return;
+      if (e.touches && e.touches.length >= 3) {
+        clearClipboardBestEffort();
+        showPrivacyCurtain(2500);
+        notify('screenshot');
+      }
+    }, { passive: true, capture: true });
+
+    window.addEventListener('pagehide', () => {
+      if (isProtected()) showPrivacyCurtain(0);
+    });
+    window.addEventListener('pageshow', () => {
+      if (document.hasFocus()) hidePrivacyCurtain();
+    });
+    document.addEventListener('freeze', () => {
+      if (isProtected()) showPrivacyCurtain(0);
+    });
+    document.addEventListener('resume', () => {
+      if (document.hasFocus()) hidePrivacyCurtain();
+    });
   }
 
   global.Security = {

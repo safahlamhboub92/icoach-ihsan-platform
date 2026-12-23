@@ -246,7 +246,34 @@
   function applyDirectionAndMode() {
     document.documentElement.lang = state.lang;
     document.documentElement.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.setAttribute('data-theme', state.theme === 'dark' ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-cb', state.colorBlindMode || 'none');
+    const scale = Math.min(1.3, Math.max(0.8, Number(state.fontSize || 100) / 100));
+    document.documentElement.style.setProperty('--font-scale', scale.toFixed(2));
     document.body.classList.toggle('client-mode', Boolean(state.clientMode));
+  }
+
+  function renderA11yControls(ar, isGate) {
+    const isDark = state.theme === 'dark';
+    const fs = Number(state.fontSize || 100);
+    const cb = state.colorBlindMode || 'none';
+    return `
+      <div class="a11y-group ${isGate ? 'is-gate' : ''}" aria-label="${ar ? 'أدوات العرض وإمكانية الوصول' : 'Display & Accessibility Tools'}">
+        <button type="button" data-action="toggleTheme" class="a11y-btn" title="${ar ? (isDark ? 'الوضع النهاري' : 'الوضع الليلي') : (isDark ? 'Light Theme' : 'Dark Theme')}">
+          ${isDark ? '☀️' : '🌙'}
+        </button>
+        <button type="button" data-action="adjustFontSize" data-arg="-10" class="a11y-btn" title="${ar ? 'تصغير الخط' : 'Decrease Font Size'}">A-</button>
+        <button type="button" data-action="resetFontSize" class="a11y-btn" title="${ar ? 'إعادة حجم الخط' : 'Reset Font Size'}">${fs}%</button>
+        <button type="button" data-action="adjustFontSize" data-arg="10" class="a11y-btn" title="${ar ? 'تكبير الخط' : 'Increase Font Size'}">A+</button>
+        <select class="a11y-select" data-change-action="setColorBlindMode" aria-label="${ar ? 'وضع عمى الألوان' : 'Color-Blind Mode'}" title="${ar ? 'أداة عمى الألوان والتباين' : 'Color-Blind & Contrast Tool'}">
+          <option value="none" ${cb === 'none' ? 'selected' : ''}>${ar ? '🎨 الألوان: عادي' : '🎨 Normal'}</option>
+          <option value="protanopia" ${cb === 'protanopia' ? 'selected' : ''}>${ar ? '👁 عمى الأحمر (Protan)' : '👁 Protanopia'}</option>
+          <option value="deuteranopia" ${cb === 'deuteranopia' ? 'selected' : ''}>${ar ? '👁 عمى الأخضر (Deuter)' : '👁 Deuteranopia'}</option>
+          <option value="tritanopia" ${cb === 'tritanopia' ? 'selected' : ''}>${ar ? '👁 عمى الأزرق (Tritan)' : '👁 Tritanopia'}</option>
+          <option value="high-contrast" ${cb === 'high-contrast' ? 'selected' : ''}>${ar ? '◐ تباين عالٍ' : '◐ High Contrast'}</option>
+        </select>
+      </div>
+    `;
   }
 
   // -------------------------------------------------------------------------
@@ -286,8 +313,8 @@
         ${isReg ? `
           <div class="panel-gold small" style="text-align:start;font-weight:700;">
             ⏳ ${isAr
-              ? 'التسجيل مخصص للمتدربين فقط (Coach Trainee)، ويخضع لموافقة الإدارة، ويتيح المحاضرات من 1 إلى 8 فقط.'
-              : 'Registration is for Coach Trainees only, requires Admin approval, and unlocks Sessions 1–8 only.'}
+              ? 'التسجيل مخصص للمتدربين فقط (Coach Trainee)، ويخضع لموافقة الإدارة.'
+              : 'Registration is for Coach Trainees only and requires Admin approval.'}
           </div>
           <div class="stack-sm" style="text-align:start;">
             <div>
@@ -333,6 +360,7 @@
           ${!isReg ? `<button type="button" data-action="sbSendReset" class="btn" style="padding:4px 10px;">🔑 ${isAr ? 'نسيت كلمة المرور / إرسال رابط' : 'Reset Password'}</button>` : '<span></span>'}
           <button type="button" data-action="toggleGateLang" class="btn" style="padding:4px 10px;">${isAr ? 'English' : 'العربية'}</button>
         </div>
+        ${renderA11yControls(isAr, true)}
       </div>
     `);
     const focusEl = document.getElementById(isReg ? 'sb-reg-name' : 'sb-login-email');
@@ -350,11 +378,11 @@
         <h1 id="gate-title" class="h2">⏳ ${isAr ? 'طلبك بانتظار موافقة الإدارة' : 'Pending Admin Approval'}</h1>
         <p class="muted small" style="margin:0;line-height:1.7;">${isAr
           ? (needsEmailConfirm
-            ? 'تم استلام طلب تسجيلك كمتدرب بنجاح. تحقّق من بريدك الإلكتروني (إن لزم)، وسيقوم مدير النظام بمراجعة الطلب والموافقة عليه لفتح المحاضرات 1 إلى 8.'
-            : 'تم تسجيل حسابك كمتدرب بنجاح وهو حالياً قيد المراجعة. فور موافقة مدير النظام ستُفتح لك المحاضرات من 1 إلى 8 ومكتبة الأدوات.')
+            ? 'تم استلام طلب تسجيلك كمتدرب بنجاح. تحقّق من بريدك الإلكتروني (إن لزم)، وسيقوم مدير النظام بمراجعة الطلب والموافقة عليه.'
+            : 'تم تسجيل حسابك كمتدرب بنجاح وهو حالياً قيد المراجعة. فور موافقة مدير النظام سيتم تفعيل حسابك.')
           : (needsEmailConfirm
-            ? 'Your trainee registration was submitted. Please check your email if required; an administrator will review and approve your access to Sessions 1–8.'
-            : 'Your trainee account is registered and awaiting administrator approval. Once approved, Sessions 1–8 and the Tools Studio will unlock.')}</p>
+            ? 'Your trainee registration was submitted. Please check your email if required; an administrator will review and approve your request.'
+            : 'Your trainee account is registered and awaiting administrator approval. Once approved, your account will be activated.')}</p>
         ${email ? `<div class="gold-card small" dir="ltr" style="font-weight:700;">${esc(email)}</div>` : ''}
         <div class="row-wrap" style="gap:8px;justify-content:center;">
           ${!needsEmailConfirm ? `<button type="button" data-action="sbRefreshApproval" class="btn btn-gold">↻ ${isAr ? 'تحديث الحالة' : 'Refresh Status'}</button>` : ''}
@@ -685,6 +713,7 @@
             <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
           </div>` : ''}
 
+          ${renderA11yControls(ar, false)}
           <button type="button" data-action="toggleLang" class="hdr-btn-gold">${ui.langToggle}</button>
           ${isSb ? `<button type="button" data-action="signOut" class="hdr-btn">🚪 ${ar ? 'خروج' : 'Sign Out'}</button>` : ''}
         </div>
@@ -1238,6 +1267,28 @@
       renderHeader();
       if (state.soundEnabled) global.CoachAudio.playChime(true);
       showToast(DATA.ui[state.lang][state.soundEnabled ? 'soundOn' : 'soundOff']);
+    },
+    toggleTheme: () => {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyDirectionAndMode();
+      persist();
+      if (DATA) renderHeader();
+      else if (currentGateScreen === 'login') renderSupabaseLoginGate(gateLastArgs.errorMsg, gateLastArgs.noticeMsg);
+    },
+    adjustFontSize: (arg) => {
+      const next = Math.min(130, Math.max(80, Number(state.fontSize || 100) + Number(arg || 0)));
+      state.fontSize = next;
+      applyDirectionAndMode();
+      persist();
+      if (DATA) renderHeader();
+      else if (currentGateScreen === 'login') renderSupabaseLoginGate(gateLastArgs.errorMsg, gateLastArgs.noticeMsg);
+    },
+    resetFontSize: () => {
+      state.fontSize = 100;
+      applyDirectionAndMode();
+      persist();
+      if (DATA) renderHeader();
+      else if (currentGateScreen === 'login') renderSupabaseLoginGate(gateLastArgs.errorMsg, gateLastArgs.noticeMsg);
     },
     toggleAdminView: () => {
       if (accessCtx.mode !== 'supabase' || accessCtx.role !== 'admin') return;
@@ -2500,6 +2551,18 @@
     else if (act === 'trainerCohortFilter') {
       global.AdminPanelUI.state.trainerCohortFilter = el.value || 'all';
       renderModalAndDrawer();
+    }
+    else if (act === 'setColorBlindMode') {
+      const allowed = ['none', 'protanopia', 'deuteranopia', 'tritanopia', 'high-contrast'];
+      state.colorBlindMode = allowed.includes(el.value) ? el.value : 'none';
+      applyDirectionAndMode();
+      persist();
+      if (DATA) renderHeader();
+      else if (currentGateScreen === 'login') renderSupabaseLoginGate(gateLastArgs.errorMsg, gateLastArgs.noticeMsg);
+      const ar = getActiveLangForGate() === 'ar';
+      showToast(state.colorBlindMode === 'none'
+        ? (ar ? '🎨 تم إعادة الألوان للوضع الافتراضي' : '🎨 Colors reset to normal')
+        : (ar ? '👁 تم تفعيل وضع دعم عمى الألوان والتباين' : '👁 Color-blind accessibility mode enabled'));
     }
     else if (act === 'refreshToolsPresence') {
       renderMain();

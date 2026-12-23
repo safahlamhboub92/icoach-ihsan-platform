@@ -8,10 +8,13 @@
   --gold-light: #E5C985;
   --gold-tint: #FBF7EE;
   --cream-bg: #FAF8F4;
+  --surface-card: #FFFFFF;
+  --surface-elevated: #FAF8F4;
   --card-border: #EAE4D8;
   --ink-main: #1E2C32;
   --ink-muted: #52646D;
   --teal-brand: #2D7E79;
+  --font-scale: 1;
   --shadow-card: 0 4px 20px -2px rgba(30, 44, 50, 0.06);
   --shadow-soft: 0 12px 32px -6px rgba(30, 44, 50, 0.16);
   --radius-card: 24px;
@@ -21,7 +24,10 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html { scroll-behavior: smooth; }
+html {
+  scroll-behavior: smooth;
+  font-size: calc(16px * var(--font-scale, 1));
+}
 
 body.app-body {
   margin: 0;
@@ -1239,4 +1245,430 @@ body.content-shield-active #modal-root {
 
 .stress-pulse-slow {
   animation: calmBreath 1.2s ease-in-out infinite;
+}
+
+/* =========================================================================
+   Accessibility Toolbar: Light/Dark Theme, Font Size (+/-) & Color-Blind
+   ========================================================================= */
+.a11y-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 11px;
+  background: var(--slate-sub);
+  border: 1px solid rgba(179, 142, 68, 0.38);
+}
+
+.a11y-group.is-gate {
+  justify-content: center;
+  flex-wrap: wrap;
+  background: var(--surface-elevated);
+  border-color: var(--card-border);
+  padding: 6px 10px;
+}
+
+.a11y-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--gold-light);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.a11y-group.is-gate .a11y-btn {
+  color: var(--ink-main);
+  background: var(--surface-card);
+  border-color: var(--card-border);
+}
+
+.a11y-btn:hover {
+  border-color: var(--gold-royal);
+}
+
+.a11y-select {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: var(--slate-dark);
+  color: var(--gold-light);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.a11y-group.is-gate .a11y-select {
+  background: var(--surface-card);
+  color: var(--ink-main);
+  border-color: var(--card-border);
+}
+
+/* Font-scale typography sync (no CSS zoom, keeps canvas coordinates exact) */
+body.app-body { font-size: calc(14px * var(--font-scale, 1)); }
+.btn { font-size: calc(12px * var(--font-scale, 1)); }
+.input, .select, .textarea { font-size: calc(12.5px * var(--font-scale, 1)); }
+.data-table, .admin-table { font-size: calc(12px * var(--font-scale, 1)); }
+.badge { font-size: calc(11px * var(--font-scale, 1)); }
+.ladder-bar { font-size: calc(12.5px * var(--font-scale, 1)); }
+.cohort-session-tile .tile-title { font-size: calc(11px * var(--font-scale, 1)); }
+
+/* =========================================================================
+   Dark Theme (html[data-theme="dark"])
+   ========================================================================= */
+html[data-theme="dark"] {
+  --cream-bg: #10191E;
+  --surface-card: #172329;
+  --surface-elevated: #1E2E36;
+  --card-border: #2C414C;
+  --ink-main: #EEF4F6;
+  --ink-muted: #9FB3BD;
+  --gold-tint: #282419;
+  --gold-royal: #C9A34E;
+  --gold-hover: #DFB85F;
+  --gold-light: #EED492;
+  --shadow-card: 0 6px 24px -4px rgba(0, 0, 0, 0.42);
+  --shadow-soft: 0 14px 36px -6px rgba(0, 0, 0, 0.62);
+}
+
+html[data-theme="dark"] body.app-body {
+  background-color: var(--cream-bg);
+  color: var(--ink-main);
+}
+
+html[data-theme="dark"] ::-webkit-scrollbar-track { background: #0E161B; }
+html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: #36505C; }
+
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .modal-panel,
+html[data-theme="dark"] .companion-drawer,
+html[data-theme="dark"] .app-footer,
+html[data-theme="dark"] .admin-user-card,
+html[data-theme="dark"] .admin-table-wrap,
+html[data-theme="dark"] .cohort-session-tile:not(.active),
+html[data-theme="dark"] .cohort-member-row:not(.is-selected),
+html[data-theme="dark"] .bridge-step,
+html[data-theme="dark"] .guilt-toggle-btn:not(.is-yes) {
+  background: var(--surface-card);
+  color: var(--ink-main);
+  border-color: var(--card-border);
+}
+
+html[data-theme="dark"] .subcard,
+html[data-theme="dark"] .panel-soft,
+html[data-theme="dark"] .admin-kpi-card,
+html[data-theme="dark"] .admin-toolbar,
+html[data-theme="dark"] .admin-help-box,
+html[data-theme="dark"] .admin-member-chip,
+html[data-theme="dark"] .flip-front,
+html[data-theme="dark"] .tier-btn:not(.active),
+html[data-theme="dark"] .sess-check-pill:not(.active) {
+  background: var(--surface-elevated);
+  color: var(--ink-main);
+  border-color: var(--card-border);
+}
+
+html[data-theme="dark"] .h1,
+html[data-theme="dark"] .h2,
+html[data-theme="dark"] .h3,
+html[data-theme="dark"] .text-slateDark,
+html[data-theme="dark"] .footer-inner strong {
+  color: var(--ink-main) !important;
+}
+
+html[data-theme="dark"] .muted {
+  color: var(--ink-muted);
+}
+
+html[data-theme="dark"] .gold-card,
+html[data-theme="dark"] .panel-gold {
+  background: var(--gold-tint);
+  border-color: rgba(201, 163, 78, 0.5);
+  color: #F5E6BE;
+}
+
+html[data-theme="dark"] .data-table tbody td,
+html[data-theme="dark"] .admin-table tbody td {
+  background: var(--surface-card);
+  color: var(--ink-main);
+  border-top-color: var(--card-border);
+}
+
+html[data-theme="dark"] .data-table tbody tr:hover td,
+html[data-theme="dark"] .admin-table tbody tr:hover td {
+  background: var(--surface-elevated);
+}
+
+html[data-theme="dark"] .btn {
+  background: var(--surface-elevated);
+  color: var(--ink-main);
+  border-color: var(--card-border);
+}
+
+html[data-theme="dark"] .btn-cream {
+  background: var(--surface-elevated);
+  color: var(--ink-main);
+  border-color: var(--card-border);
+}
+
+html[data-theme="dark"] .btn-dark,
+html[data-theme="dark"] .btn.active {
+  background: #0B1317;
+  color: var(--gold-light);
+  border-color: var(--gold-royal);
+}
+
+html[data-theme="dark"] .btn-gold {
+  background: var(--gold-royal);
+  color: #10191E;
+  border-color: var(--gold-royal);
+}
+
+html[data-theme="dark"] .input,
+html[data-theme="dark"] .select,
+html[data-theme="dark"] .textarea {
+  background: #0F181D;
+  color: var(--ink-main);
+  border-color: #36505C;
+}
+
+html[data-theme="dark"] .badge,
+html[data-theme="dark"] .badge-gold {
+  background: var(--gold-tint);
+  color: var(--gold-light);
+  border-color: rgba(201, 163, 78, 0.45);
+}
+
+html[data-theme="dark"] .badge-emerald,
+html[data-theme="dark"] .panel-emerald,
+html[data-theme="dark"] .perm-toggle-btn.is-on,
+html[data-theme="dark"] .cohort-member-row.is-selected {
+  background: #0B2E26;
+  color: #6EE7B7;
+  border-color: #059669;
+}
+
+html[data-theme="dark"] .badge-amber,
+html[data-theme="dark"] .panel-amber {
+  background: #33240B;
+  color: #FCD34D;
+  border-color: #B45309;
+}
+
+html[data-theme="dark"] .badge-rose,
+html[data-theme="dark"] .panel-rose,
+html[data-theme="dark"] .perm-toggle-btn.is-off,
+html[data-theme="dark"] .guilt-toggle-btn.is-yes {
+  background: #361320;
+  color: #FDA4AF;
+  border-color: #BE123C;
+}
+
+html[data-theme="dark"] .panel-sky {
+  background: #0C2538;
+  color: #7DD3FC;
+  border-color: #0284C7;
+}
+
+html[data-theme="dark"] .btn-dashed-hint {
+  background: #0B2E26;
+  color: #6EE7B7;
+  border-color: #34D399;
+}
+
+html[data-theme="dark"] .progress-bar-track,
+html[data-theme="dark"] .bar-track {
+  background: #22343E;
+}
+
+html[data-theme="dark"] .watermark-layer .wm-stamp {
+  color: #E2ECF0;
+}
+
+html[data-theme="dark"] .watermark-layer {
+  opacity: 0.065;
+}
+
+html[data-theme="dark"] .tools-pattern-card-active,
+html[data-theme="dark"] .tools-guilt-box {
+  background: var(--surface-elevated) !important;
+  color: var(--ink-main) !important;
+}
+
+html[data-theme="dark"] .tools-guilt-box h3 {
+  color: #FDA4AF !important;
+}
+
+/* =========================================================================
+   Color-Blind Accessible Palettes (Protanopia / Deuteranopia / Tritanopia / High Contrast)
+   Uses Okabe-Ito safe hues + distinct solid vs dashed borders so meaning never relies on color alone
+   ========================================================================= */
+html[data-cb="protanopia"] .badge-emerald,
+html[data-cb="deuteranopia"] .badge-emerald,
+html[data-cb="protanopia"] .panel-emerald,
+html[data-cb="deuteranopia"] .panel-emerald,
+html[data-cb="protanopia"] .perm-toggle-btn.is-on,
+html[data-cb="deuteranopia"] .perm-toggle-btn.is-on,
+html[data-cb="protanopia"] .cohort-member-row.is-selected,
+html[data-cb="deuteranopia"] .cohort-member-row.is-selected {
+  background: #E0F2FE !important;
+  color: #004E7C !important;
+  border: 2px solid #0072B2 !important;
+}
+
+html[data-cb="protanopia"][data-theme="dark"] .badge-emerald,
+html[data-cb="deuteranopia"][data-theme="dark"] .badge-emerald,
+html[data-cb="protanopia"][data-theme="dark"] .panel-emerald,
+html[data-cb="deuteranopia"][data-theme="dark"] .panel-emerald,
+html[data-cb="protanopia"][data-theme="dark"] .perm-toggle-btn.is-on,
+html[data-cb="deuteranopia"][data-theme="dark"] .perm-toggle-btn.is-on,
+html[data-cb="protanopia"][data-theme="dark"] .cohort-member-row.is-selected,
+html[data-cb="deuteranopia"][data-theme="dark"] .cohort-member-row.is-selected {
+  background: #082F49 !important;
+  color: #7DD3FC !important;
+  border: 2px solid #38BDF8 !important;
+}
+
+html[data-cb="protanopia"] .btn-emerald,
+html[data-cb="deuteranopia"] .btn-emerald {
+  background: #0072B2 !important;
+  border: 2px solid #004E7C !important;
+  color: #FFFFFF !important;
+}
+
+html[data-cb="protanopia"] .badge-rose,
+html[data-cb="deuteranopia"] .badge-rose,
+html[data-cb="protanopia"] .panel-rose,
+html[data-cb="deuteranopia"] .panel-rose,
+html[data-cb="protanopia"] .perm-toggle-btn.is-off,
+html[data-cb="deuteranopia"] .perm-toggle-btn.is-off,
+html[data-cb="protanopia"] .guilt-toggle-btn.is-yes,
+html[data-cb="deuteranopia"] .guilt-toggle-btn.is-yes {
+  background: #FFF1E6 !important;
+  color: #9A3400 !important;
+  border: 2px dashed #D55E00 !important;
+}
+
+html[data-cb="protanopia"][data-theme="dark"] .badge-rose,
+html[data-cb="deuteranopia"][data-theme="dark"] .badge-rose,
+html[data-cb="protanopia"][data-theme="dark"] .panel-rose,
+html[data-cb="deuteranopia"][data-theme="dark"] .panel-rose,
+html[data-cb="protanopia"][data-theme="dark"] .perm-toggle-btn.is-off,
+html[data-cb="deuteranopia"][data-theme="dark"] .perm-toggle-btn.is-off,
+html[data-cb="protanopia"][data-theme="dark"] .guilt-toggle-btn.is-yes,
+html[data-cb="deuteranopia"][data-theme="dark"] .guilt-toggle-btn.is-yes {
+  background: #3B1A06 !important;
+  color: #FDBA74 !important;
+  border: 2px dashed #FB923C !important;
+}
+
+html[data-cb="protanopia"] .btn-rose,
+html[data-cb="deuteranopia"] .btn-rose {
+  background: #D55E00 !important;
+  border: 2px dashed #FFFFFF !important;
+  color: #FFFFFF !important;
+}
+
+html[data-cb="protanopia"] .progress-bar-fill,
+html[data-cb="deuteranopia"] .progress-bar-fill {
+  background: linear-gradient(90deg, #0072B2 0%, #E69F00 100%) !important;
+}
+
+html[data-cb="tritanopia"] .badge-emerald,
+html[data-cb="tritanopia"] .panel-emerald,
+html[data-cb="tritanopia"] .perm-toggle-btn.is-on,
+html[data-cb="tritanopia"] .cohort-member-row.is-selected {
+  background: #E0F5F5 !important;
+  color: #005252 !important;
+  border: 2px solid #008080 !important;
+}
+
+html[data-cb="tritanopia"][data-theme="dark"] .badge-emerald,
+html[data-cb="tritanopia"][data-theme="dark"] .panel-emerald,
+html[data-cb="tritanopia"][data-theme="dark"] .perm-toggle-btn.is-on,
+html[data-cb="tritanopia"][data-theme="dark"] .cohort-member-row.is-selected {
+  background: #062F2F !important;
+  color: #5EEAD4 !important;
+  border: 2px solid #2DD4BF !important;
+}
+
+html[data-cb="tritanopia"] .btn-emerald {
+  background: #008080 !important;
+  border: 2px solid #005252 !important;
+  color: #FFFFFF !important;
+}
+
+html[data-cb="tritanopia"] .badge-rose,
+html[data-cb="tritanopia"] .panel-rose,
+html[data-cb="tritanopia"] .perm-toggle-btn.is-off,
+html[data-cb="tritanopia"] .guilt-toggle-btn.is-yes {
+  background: #FCE4EC !important;
+  color: #880E4F !important;
+  border: 2px dashed #C2185B !important;
+}
+
+html[data-cb="tritanopia"][data-theme="dark"] .badge-rose,
+html[data-cb="tritanopia"][data-theme="dark"] .panel-rose,
+html[data-cb="tritanopia"][data-theme="dark"] .perm-toggle-btn.is-off,
+html[data-cb="tritanopia"][data-theme="dark"] .guilt-toggle-btn.is-yes {
+  background: #3B0B22 !important;
+  color: #F472B6 !important;
+  border: 2px dashed #EC4899 !important;
+}
+
+html[data-cb="tritanopia"] .btn-rose {
+  background: #C2185B !important;
+  border: 2px dashed #FFFFFF !important;
+  color: #FFFFFF !important;
+}
+
+html[data-cb="tritanopia"] .btn-gold,
+html[data-cb="tritanopia"] .hdr-btn-gold {
+  background: #D84315 !important;
+  border-color: #D84315 !important;
+  color: #FFFFFF !important;
+}
+
+html[data-cb="tritanopia"] .progress-bar-fill {
+  background: linear-gradient(90deg, #008080 0%, #D84315 100%) !important;
+}
+
+html[data-cb="high-contrast"] .card,
+html[data-cb="high-contrast"] .subcard,
+html[data-cb="high-contrast"] .btn,
+html[data-cb="high-contrast"] .input,
+html[data-cb="high-contrast"] .select,
+html[data-cb="high-contrast"] .textarea,
+html[data-cb="high-contrast"] .badge,
+html[data-cb="high-contrast"] .admin-user-card,
+html[data-cb="high-contrast"] .admin-table-wrap {
+  border-width: 2px !important;
+  border-color: currentColor !important;
+}
+
+html[data-cb="high-contrast"] .panel-emerald,
+html[data-cb="high-contrast"] .badge-emerald,
+html[data-cb="high-contrast"] .perm-toggle-btn.is-on {
+  border: 2px solid #005A32 !important;
+  font-weight: 800 !important;
+}
+
+html[data-cb="high-contrast"] .panel-rose,
+html[data-cb="high-contrast"] .badge-rose,
+html[data-cb="high-contrast"] .perm-toggle-btn.is-off {
+  border: 2px dashed #991B1B !important;
+  font-weight: 800 !important;
+}
+
+html[data-cb="high-contrast"] .muted {
+  color: var(--ink-main) !important;
+  opacity: 0.85;
 }

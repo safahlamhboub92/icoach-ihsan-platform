@@ -810,7 +810,7 @@
         <div class="grid grid-5" style="gap:8px;">
           ${PERMA_DATA.map((p, i) => `
             <button type="button" data-action="setToolsPermaIdx" data-arg="${i}"
-              class="btn" style="flex-direction:column;padding:12px 8px;border:2px solid ${idx === i ? p.color : 'var(--card-border)'};background:${idx === i ? p.color : '#FFFFFF'};color:${idx === i ? '#FFFFFF' : 'var(--slate-dark)'};">
+              class="btn" style="flex-direction:column;padding:12px 8px;border:2px solid ${idx === i ? p.color : 'var(--card-border)'};background:${idx === i ? p.color : 'var(--surface-card, #FFFFFF)'};color:${idx === i ? '#FFFFFF' : 'var(--ink-main)'};">
               <strong style="font-size:1.35rem;line-height:1;">${p.key}</strong>
               <span class="small" style="font-weight:700;opacity:0.92;">${esc(ar ? p.arTitle : p.enTitle)}</span>
               <span class="small" style="opacity:0.85;">${Number(scores[p.key] || 5)}/10</span>
@@ -917,7 +917,7 @@
           <div class="stack-sm">
             ${GRATITUDE_STEPS.map((st, i) => `
               <button type="button" data-action="setToolsGratStep" data-arg="${i}"
-                class="btn" style="justify-content:flex-start;text-align:start;padding:12px 14px;border-radius:12px;background:${activeStep === i ? st.color : '#FFFFFF'};color:${activeStep === i ? '#FFFFFF' : 'var(--slate-dark)'};border:1px solid ${st.color};">
+                class="btn" style="justify-content:flex-start;text-align:start;padding:12px 14px;border-radius:12px;background:${activeStep === i ? st.color : 'var(--surface-card, #FFFFFF)'};color:${activeStep === i ? '#FFFFFF' : 'var(--ink-main)'};border:1px solid ${st.color};">
                 <span style="display:flex;flex-direction:column;gap:3px;">
                   <strong>${i + 1}. ${esc(ar ? st.arTitle : st.enTitle)}</strong>
                   <span class="small" style="opacity:${activeStep === i ? '0.95' : '0.82'};font-weight:600;">${esc(ar ? st.arDesc : st.enDesc)}</span>
@@ -1040,7 +1040,7 @@
         <div class="grid grid-4" style="gap:10px;">
           ${PATTERNS.map((p, i) => `
             <button type="button" data-action="setToolsPatternTab" data-arg="${i}"
-              class="btn" style="flex-direction:column;align-items:flex-start;text-align:start;padding:12px;border:2px solid ${pIdx === i ? p.color : 'var(--card-border)'};background:${pIdx === i ? p.bg : '#FFFFFF'};color:var(--slate-dark);">
+              class="btn ${pIdx === i ? 'tools-pattern-card-active' : ''}" style="flex-direction:column;align-items:flex-start;text-align:start;padding:12px;border:2px solid ${pIdx === i ? p.color : 'var(--card-border)'};background:${pIdx === i ? p.bg : 'var(--surface-card, #FFFFFF)'};color:var(--ink-main);">
               <strong style="color:${p.color};font-size:14px;">${i + 1}. ${esc(ar ? p.arName : p.enName)}</strong>
               <span class="small">${esc(ar ? p.arShape : p.enShape)}</span>
               <span class="small muted" style="font-weight:600;">${esc(ar ? p.arShortQ : p.enShortQ)}</span>
@@ -1048,7 +1048,7 @@
           `).join('')}
         </div>
 
-        <div class="subcard stack-sm" style="border-top:4px solid ${pat.color};background:${pat.bg};">
+        <div class="subcard stack-sm tools-pattern-card-active" style="border-top:4px solid ${pat.color};background:${pat.bg};">
           <h3 class="h3" style="color:${pat.color};">${esc(ar ? pat.arTitle : pat.enTitle)}</h3>
           <div class="stack-sm">
             ${(ar ? pat.arQs : pat.enQs).map((q, qi) => `
@@ -1130,7 +1130,7 @@
         </div>
 
         <div class="grid grid-2" style="gap:14px;">
-          <div class="panel-soft stack-sm" style="border:1px solid #F3C4D0;background:#FFF7F9;">
+          <div class="panel-soft stack-sm tools-guilt-box" style="border:1px solid #F3C4D0;background:#FFF7F9;">
             <h3 class="h3" style="color:#881337;">${ar ? 'اختبار سريع: ذنب صحي ولا مبالغ فيه؟' : 'Quick Test: Healthy vs. Excessive Guilt'}</h3>
             ${testQs.map((q) => `
               <button type="button" data-action="toggleToolsGuiltTest" data-arg="${q.k}"

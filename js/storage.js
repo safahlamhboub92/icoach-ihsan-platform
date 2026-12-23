@@ -167,6 +167,9 @@
       },
       toolsPresenceQTab: 0,
       // Platform-wide
+      theme: 'light',
+      fontSize: 100,
+      colorBlindMode: 'none',
       completedModules: {},
       pinnedQuestions: [],
       companionQuery: '',

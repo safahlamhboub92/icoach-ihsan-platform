@@ -54,6 +54,11 @@
     if (!isPlainObject(raw)) return clean;
 
     if (raw.lang === 'ar' || raw.lang === 'en') clean.lang = raw.lang;
+    if (raw.theme === 'dark' || raw.theme === 'light') clean.theme = raw.theme;
+    if ('fontSize' in raw) clean.fontSize = clampNum(raw.fontSize, 80, 130, 100);
+    if (['none', 'protanopia', 'deuteranopia', 'tritanopia', 'high-contrast'].includes(raw.colorBlindMode)) {
+      clean.colorBlindMode = raw.colorBlindMode;
+    }
     clean.activeSession = clampNum(raw.activeSession, 1, 10, 1);
     clean.activeModule = clampNum(raw.activeModule, 1, 6, 1);
     clean.clientMode = Boolean(raw.clientMode);

@@ -896,6 +896,246 @@ body.client-mode .top-header { border-bottom-color: #34D399; }
   transition: width 0.25s ease;
 }
 
+/* =========================================================================
+   Content Protection: Anti-Copy, Watermark, Privacy Curtain & Print Block
+   ========================================================================= */
+body.content-protected {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+body.content-protected input,
+body.content-protected textarea,
+body.content-protected select {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+body.content-protected img,
+body.content-protected svg,
+body.content-protected canvas {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+
+body.content-protected [data-action="printPage"],
+body.content-protected [data-action="copyList"],
+body.content-protected [data-action="copyRawText"],
+body.content-protected [data-action="copyToolkitScript"],
+body.content-protected [data-action="copyEvidence"],
+body.content-protected [data-action="copyMicroStep"],
+body.content-protected [data-action="copyGratitude"],
+body.content-protected [data-action="copyS3ObsNotes"],
+body.content-protected [data-action="copyS7Reflect"],
+body.content-protected [data-action="copyS8Homework"],
+body.content-protected [data-action="copyPinnedPlan"],
+body.content-protected [data-action="downloadAfiyahPNG"],
+body.content-protected [data-action="downloadS4Wheel"] {
+  display: none !important;
+}
+
+.watermark-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  overflow: hidden;
+  opacity: 0.095;
+}
+
+.watermark-layer .wm-stamp {
+  transform: rotate(-28deg);
+  font-size: 13px;
+  font-weight: 800;
+  color: #1E2C32;
+  white-space: nowrap;
+  letter-spacing: 0.4px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.privacy-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(18, 28, 34, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: #FFFFFF;
+  text-align: center;
+}
+
+.privacy-curtain-card {
+  max-width: 440px;
+  padding: 28px 24px;
+  border-radius: 18px;
+  border: 1px solid rgba(179, 142, 68, 0.55);
+  background: rgba(30, 44, 50, 0.92);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+body.content-shield-active #main-content,
+body.content-shield-active #top-header,
+body.content-shield-active #module-nav,
+body.content-shield-active #companion-drawer,
+body.content-shield-active #modal-root {
+  filter: blur(16px);
+  pointer-events: none;
+}
+
+.print-block-notice {
+  display: none;
+}
+
+/* =========================================================================
+   Interactive Coach Tools Studio
+   ========================================================================= */
+.tools-nav-pills {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  padding-top: 8px;
+  padding-bottom: 4px;
+}
+
+.ladder-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-inline-start: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ladder-bar:hover {
+  transform: translateY(-1px);
+}
+
+.ladder-bar.is-active {
+  border-color: #FFFFFF;
+  box-shadow: 0 0 0 2px var(--gold-royal);
+}
+
+.ladder-station-chip {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: #FFFFFF;
+  white-space: nowrap;
+}
+
+.ladder-divider {
+  border-top: 2px dashed var(--slate-dark);
+  padding-top: 3px;
+  margin: 4px 0;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--slate-dark);
+}
+
+.repentance-bridge {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  align-items: stretch;
+}
+
+.bridge-end {
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  color: #FFFFFF;
+}
+
+.bridge-start {
+  background: linear-gradient(135deg, #6B1F3A 0%, #881337 100%);
+}
+
+.bridge-finish {
+  background: linear-gradient(135deg, #0E6B6B 0%, #2563EB 100%);
+}
+
+.bridge-step {
+  border-radius: 12px;
+  padding: 12px 10px;
+  border: 1px solid var(--card-border);
+  background: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.12s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+.bridge-step.is-active {
+  background: var(--cream-bg);
+  box-shadow: 0 0 0 2px var(--gold-royal);
+  transform: translateY(-2px);
+}
+
+.guilt-toggle-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #F3C4D0;
+  background: #FFFFFF;
+  cursor: pointer;
+}
+
+.guilt-toggle-btn.is-yes {
+  background: #FFE4E6;
+  border-color: #E11D48;
+}
+
+.presence-matrix-table th,
+.presence-matrix-table td {
+  vertical-align: middle;
+}
+
+.grid-5 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 720px) {
+  .grid-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
 /* Interactive Upgrade Styles: Meters, Triad Phase Bar, Guided Letting Go & SVG Animations */
 .meter-rose { background: #E11D48; }
 .meter-teal { background: #0D9488; }

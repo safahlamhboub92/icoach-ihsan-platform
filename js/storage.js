@@ -144,6 +144,28 @@
       // Session 10
       s10StageIdx: 0,
       s10CaseAnswers: {},
+      // Tools Studio (Coach/Trainer/Admin only)
+      activeToolIdx: 0,
+      toolsWheelKind: '7',
+      toolsPermaIdx: 0,
+      toolsPermaScores: { P: 7, E: 6, R: 7, M: 7, A: 6 },
+      toolsGratStep: 0,
+      toolsLadderLvl: 9,
+      toolsLadderShowStations: true,
+      toolsPatternTab: 0,
+      toolsEmotionQTab: 0,
+      toolsGuiltTest: { q1: false, q2: false, q3: false },
+      toolsGuiltBefore: 7,
+      toolsGuiltAfter: 4,
+      toolsGuiltStep: 0,
+      toolsPresence: {
+        allah: { body: 8, mind: 5, heart: 5 },
+        family: { body: 7, mind: 6, heart: 7 },
+        self: { body: 6, mind: 6, heart: 6 },
+        work: { body: 8, mind: 7, heart: 6 },
+        people: { body: 7, mind: 6, heart: 6 }
+      },
+      toolsPresenceQTab: 0,
       // Platform-wide
       completedModules: {},
       pinnedQuestions: [],

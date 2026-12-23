@@ -190,6 +190,25 @@
     return readSession();
   }
 
+  async function signUpTrainee(email, password, fullName) {
+    const redirectTo = `${window.location.origin}${window.location.pathname}`;
+    const data = await apiFetch(`/auth/v1/signup?redirect_to=${encodeURIComponent(redirectTo)}`, {
+      method: 'POST',
+      body: {
+        email: String(email || '').trim().toLowerCase(),
+        password: String(password || ''),
+        data: {
+          full_name: String(fullName || '').trim().slice(0, 120),
+        },
+      },
+    });
+    if (data && data.access_token) {
+      writeSession(data);
+      return { session: readSession(), pendingConfirmation: false, user: data.user || null };
+    }
+    return { session: null, pendingConfirmation: true, user: data && data.user ? data.user : data };
+  }
+
   async function sendPasswordReset(email) {
     const redirectTo = `${window.location.origin}${window.location.pathname}`;
     return apiFetch(`/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
@@ -376,6 +395,7 @@
     ensureFreshSession,
     parseUrlAuthTokens,
     signInWithPassword,
+    signUpTrainee,
     sendPasswordReset,
     updatePassword,
     signOut,

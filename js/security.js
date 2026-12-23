@@ -180,6 +180,39 @@
       }));
     }
 
+    // Tools Studio sanitization
+    if ('activeToolIdx' in raw) clean.activeToolIdx = clampNum(raw.activeToolIdx, 0, 7, 0);
+    if (raw.toolsWheelKind === '6' || raw.toolsWheelKind === '7') clean.toolsWheelKind = raw.toolsWheelKind;
+    if ('toolsPermaIdx' in raw) clean.toolsPermaIdx = clampNum(raw.toolsPermaIdx, 0, 4, 0);
+    if ('toolsGratStep' in raw) clean.toolsGratStep = clampNum(raw.toolsGratStep, 0, 5, 0);
+    if ('toolsLadderLvl' in raw) clean.toolsLadderLvl = clampNum(raw.toolsLadderLvl, 1, 16, 9);
+    if ('toolsLadderShowStations' in raw) clean.toolsLadderShowStations = Boolean(raw.toolsLadderShowStations);
+    if ('toolsPatternTab' in raw) clean.toolsPatternTab = clampNum(raw.toolsPatternTab, 0, 3, 0);
+    if ('toolsEmotionQTab' in raw) clean.toolsEmotionQTab = clampNum(raw.toolsEmotionQTab, 0, 1, 0);
+    if ('toolsGuiltBefore' in raw) clean.toolsGuiltBefore = clampNum(raw.toolsGuiltBefore, 1, 10, 7);
+    if ('toolsGuiltAfter' in raw) clean.toolsGuiltAfter = clampNum(raw.toolsGuiltAfter, 1, 10, 4);
+    if ('toolsGuiltStep' in raw) clean.toolsGuiltStep = clampNum(raw.toolsGuiltStep, 0, 4, 0);
+    if ('toolsPresenceQTab' in raw) clean.toolsPresenceQTab = clampNum(raw.toolsPresenceQTab, 0, 1, 0);
+    if (isPlainObject(raw.toolsPermaScores)) {
+      clean.toolsPermaScores = sanitizeMap(raw.toolsPermaScores, ['P', 'E', 'R', 'M', 'A'], 'score10', defaults.toolsPermaScores);
+    }
+    if (isPlainObject(raw.toolsGuiltTest)) {
+      clean.toolsGuiltTest = sanitizeMap(raw.toolsGuiltTest, ['q1', 'q2', 'q3'], 'bool', defaults.toolsGuiltTest);
+    }
+    if (isPlainObject(raw.toolsPresence)) {
+      const pOut = {};
+      ['allah', 'family', 'self', 'work', 'people'].forEach((ak) => {
+        const srcRow = isPlainObject(raw.toolsPresence[ak]) ? raw.toolsPresence[ak] : {};
+        const fbRow = defaults.toolsPresence[ak];
+        pOut[ak] = {
+          body: clampNum(srcRow.body, 1, 10, fbRow.body),
+          mind: clampNum(srcRow.mind, 1, 10, fbRow.mind),
+          heart: clampNum(srcRow.heart, 1, 10, fbRow.heart),
+        };
+      });
+      clean.toolsPresence = pOut;
+    }
+
     return clean;
   }
 
@@ -275,6 +308,161 @@
     lockedUntil = 0;
   }
 
+  // Content Protection: Anti-Copy, Anti-Print, Anti-Screenshot Deterrent & Watermark
+  let protectionInstalled = false;
+  let shieldTimer = null;
+
+  function isEditableTarget(el) {
+    if (!el || !el.tagName) return false;
+    const tag = el.tagName.toUpperCase();
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(el.isContentEditable);
+  }
+
+  function showPrivacyCurtain(durationMs) {
+    const curtain = document.getElementById('privacy-curtain');
+    if (curtain) curtain.classList.remove('hidden');
+    document.body.classList.add('content-shield-active');
+    clearTimeout(shieldTimer);
+    if (durationMs && durationMs > 0) {
+      shieldTimer = setTimeout(() => {
+        if (document.hasFocus()) hidePrivacyCurtain();
+      }, durationMs);
+    }
+  }
+
+  function hidePrivacyCurtain() {
+    const curtain = document.getElementById('privacy-curtain');
+    if (curtain) curtain.classList.add('hidden');
+    document.body.classList.remove('content-shield-active');
+  }
+
+  function clearClipboardBestEffort() {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText('').catch(() => {});
+      }
+    } catch (e) {}
+  }
+
+  function renderWatermark(labelText) {
+    const layer = document.getElementById('watermark-layer');
+    if (!layer) return;
+    const text = String(labelText || '').trim();
+    if (!text) {
+      layer.classList.add('hidden');
+      layer.innerHTML = '';
+      return;
+    }
+    const safeTxt = escapeHTML(text);
+    const items = [];
+    for (let i = 0; i < 24; i++) {
+      items.push(`<span class="wm-stamp">${safeTxt}</span>`);
+    }
+    layer.innerHTML = items.join('');
+    layer.classList.remove('hidden');
+  }
+
+  function installContentProtection(opts) {
+    if (protectionInstalled) return;
+    protectionInstalled = true;
+    const options = opts || {};
+    const isProtected = () => (typeof options.isProtectedView === 'function' ? Boolean(options.isProtectedView()) : false);
+    const notify = (kind) => {
+      if (typeof options.onBlock === 'function') options.onBlock(kind);
+    };
+
+    ['copy', 'cut', 'contextmenu', 'dragstart'].forEach((evtName) => {
+      document.addEventListener(evtName, (e) => {
+        if (!isProtected()) return;
+        if (evtName !== 'dragstart' && isEditableTarget(e.target)) return;
+        e.preventDefault();
+        if (evtName === 'copy' || evtName === 'cut') {
+          clearClipboardBestEffort();
+          notify('copy');
+        }
+      }, true);
+    });
+
+    document.addEventListener('selectstart', (e) => {
+      if (!isProtected()) return;
+      if (isEditableTarget(e.target)) return;
+      e.preventDefault();
+    }, true);
+
+    const handleScreenshotTrigger = (e) => {
+      if (!isProtected()) return;
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      clearClipboardBestEffort();
+      showPrivacyCurtain(2500);
+      notify('screenshot');
+    };
+
+    document.addEventListener('keydown', (e) => {
+      if (!isProtected()) return;
+      const key = String(e.key || '').toLowerCase();
+      const ctrlOrMeta = e.ctrlKey || e.metaKey;
+      const editable = isEditableTarget(e.target);
+
+      // PrintScreen key
+      if (e.key === 'PrintScreen' || e.keyCode === 44) {
+        handleScreenshotTrigger(e);
+        return;
+      }
+      // macOS screenshot shortcuts (Cmd+Shift+3/4/5) or Windows Snip (Ctrl+Shift+S / Meta+Shift+S)
+      if ((e.metaKey && e.shiftKey && (key === '3' || key === '4' || key === '5' || key === 's'))
+          || (e.ctrlKey && e.shiftKey && key === 's')) {
+        handleScreenshotTrigger(e);
+        return;
+      }
+      // DevTools & source inspection shortcuts
+      if (e.key === 'F12' || (ctrlOrMeta && e.shiftKey && (key === 'i' || key === 'j' || key === 'c'))) {
+        e.preventDefault();
+        notify('devtools');
+        return;
+      }
+      // Print / Save / View Source
+      if (ctrlOrMeta && (key === 'p' || key === 's' || key === 'u')) {
+        e.preventDefault();
+        notify(key === 'p' ? 'print' : 'copy');
+        return;
+      }
+      // Copy / Cut / Select All outside editable fields
+      if (!editable && ctrlOrMeta && (key === 'c' || key === 'x' || key === 'a')) {
+        e.preventDefault();
+        clearClipboardBestEffort();
+        notify('copy');
+      }
+    }, true);
+
+    document.addEventListener('keyup', (e) => {
+      if (!isProtected()) return;
+      if (e.key === 'PrintScreen' || e.keyCode === 44) {
+        handleScreenshotTrigger(e);
+      }
+    }, true);
+
+    window.addEventListener('blur', () => {
+      if (isProtected()) showPrivacyCurtain(0);
+    });
+    window.addEventListener('focus', () => {
+      hidePrivacyCurtain();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!isProtected()) return;
+      if (document.hidden) showPrivacyCurtain(0);
+      else hidePrivacyCurtain();
+    });
+    window.addEventListener('beforeprint', () => {
+      if (isProtected()) {
+        showPrivacyCurtain(0);
+        notify('print');
+      }
+    });
+    window.addEventListener('afterprint', () => {
+      if (document.hasFocus()) hidePrivacyCurtain();
+    });
+  }
+
   global.Security = {
     escapeHTML,
     sanitizeState,
@@ -283,6 +471,8 @@
     decryptJSONBackup,
     checkGateCooldown,
     recordGateFail,
-    resetGateCooldown
+    resetGateCooldown,
+    installContentProtection,
+    renderWatermark
   };
 })(window);

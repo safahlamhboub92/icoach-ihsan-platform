@@ -5,7 +5,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const VALID_ROLES = new Set(['admin', 'trainer', 'coach', 'client']);
-const VALID_STATUSES = new Set(['invited', 'active', 'suspended']);
+const VALID_STATUSES = new Set(['pending_approval', 'invited', 'active', 'suspended']);
 const VALID_COHORT_STATUSES = new Set(['active', 'archived']);
 const PERMISSION_BOOL_KEYS = [
   'can_view_coach_mode',
@@ -16,6 +16,7 @@ const PERMISSION_BOOL_KEYS = [
   'can_view_security_backup',
   'can_view_progress_chart',
   'can_export_print',
+  'can_view_tools',
 ] as const;
 const PERMISSION_BOOL_SET = new Set<string>(PERMISSION_BOOL_KEYS);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -245,8 +246,14 @@ Deno.serve(async (req: Request) => {
         next.default_sessions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
         next.use_cohort_sessions = false;
         next.can_see_admin_in_progress = true;
+        next.can_view_tools = true;
       } else {
         next.can_see_admin_in_progress = false;
+      }
+
+      // Customer/client role can never access the Tools Studio tab
+      if (role === 'client') {
+        next.can_view_tools = false;
       }
 
       if (!next.can_view_coach_mode && !next.can_view_client_mode) {
@@ -303,6 +310,10 @@ Deno.serve(async (req: Request) => {
       const skippedRoles: string[] = [];
 
       for (const row of rows) {
+        if (permissionKey === 'can_view_tools' && enabled && row.role === 'client') {
+          skippedRoles.push(row.role);
+          continue;
+        }
         const nextCoach = permissionKey === 'can_view_coach_mode' ? enabled : Boolean(row.can_view_coach_mode);
         const nextClient = permissionKey === 'can_view_client_mode' ? enabled : Boolean(row.can_view_client_mode);
         if (!nextCoach && !nextClient) {
@@ -455,6 +466,69 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(req, 200, { ok: true });
     }
 
+    if (action === 'approve_user') {
+      const userId = typeof body.user_id === 'string' ? body.user_id : '';
+      if (!UUID_RE.test(userId)) {
+        return jsonResponse(req, 400, { error: 'INVALID_USER_ID' });
+      }
+
+      const { data: existing } = await adminClient
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .single();
+
+      if (!existing) {
+        return jsonResponse(req, 404, { error: 'NOT_FOUND', message: 'User not found.' });
+      }
+
+      const fallbackSessions =
+        Array.isArray(existing.unlocked_sessions_override) && existing.unlocked_sessions_override.length > 0
+          ? existing.unlocked_sessions_override
+          : [1, 2, 3, 4, 5, 6, 7, 8];
+      const nextSessions =
+        body.unlocked_sessions_override === undefined
+          ? fallbackSessions
+          : (sanitizeSessions(body.unlocked_sessions_override) ?? [1, 2, 3, 4, 5, 6, 7, 8]);
+      const nextRole = existing.role === 'admin' ? 'admin' : 'coach';
+
+      const { error: authUpdateErr } = await adminClient.auth.admin.updateUserById(userId, {
+        email_confirm: true,
+        ban_duration: 'none',
+        app_metadata: {
+          role: nextRole,
+          cohort_id: existing.cohort_id,
+          require_mfa: Boolean(existing.require_mfa),
+          full_name: existing.full_name || '',
+        },
+      });
+      if (authUpdateErr) {
+        return jsonResponse(req, 400, { error: 'AUTH_UPDATE_FAILED', message: authUpdateErr.message });
+      }
+
+      const { data: saved, error: updErr } = await adminClient
+        .from('profiles')
+        .update({
+          status: 'active',
+          role: nextRole,
+          unlocked_sessions_override: nextSessions,
+        })
+        .eq('id', userId)
+        .select()
+        .single();
+
+      if (updErr) {
+        return jsonResponse(req, 400, { error: 'APPROVE_FAILED', message: updErr.message });
+      }
+
+      await writeAudit('approve_user', userId, existing.email, {
+        role: nextRole,
+        unlocked_sessions_override: nextSessions,
+      });
+
+      return jsonResponse(req, 200, { ok: true, user: saved });
+    }
+
     if (action === 'update_user') {
       const userId = typeof body.user_id === 'string' ? body.user_id : '';
       if (!UUID_RE.test(userId)) {
@@ -527,6 +601,9 @@ Deno.serve(async (req: Request) => {
         authPatch.ban_duration = '876000h';
       } else if (existing.status === 'suspended' && nextStatus !== 'suspended') {
         authPatch.ban_duration = 'none';
+      }
+      if (existing.status === 'pending_approval' && nextStatus === 'active') {
+        authPatch.email_confirm = true;
       }
 
       const { error: authUpdateErr } = await adminClient.auth.admin.updateUserById(userId, authPatch);

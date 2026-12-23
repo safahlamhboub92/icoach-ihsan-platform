@@ -1,4 +1,23 @@
 @media print {
+  html,
+  body,
+  body.app-body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #top-header,
+  #module-nav,
+  #main-content,
+  #app-footer,
+  #modal-root,
+  #companion-drawer,
+  #gate-overlay,
+  #toast,
+  #watermark-layer,
+  #privacy-curtain,
   .top-header,
   .module-nav,
   .app-footer,
@@ -6,41 +25,25 @@
   .modal-backdrop,
   .gate-overlay,
   .toast,
-  .no-print,
-  button {
+  .no-print {
     display: none !important;
+    visibility: hidden !important;
   }
 
-  body.app-body {
-    background: #FFFFFF !important;
-    color: #000000 !important;
-  }
-
-  .main-container {
-    max-width: 100% !important;
-    padding: 0 !important;
-    margin: 0 !important;
-  }
-
-  .card {
-    box-shadow: none !important;
-    border: 1px solid #CCCCCC !important;
-    break-inside: avoid;
-    margin-bottom: 14px;
-  }
-
-  .dark-card {
-    background: #F4F4F4 !important;
-    color: #000000 !important;
-    border: 1px solid #999999 !important;
-  }
-
-  .text-gold-lt {
-    color: #7A5C1E !important;
-  }
-
-  canvas {
-    max-width: 360px !important;
-    height: auto !important;
+  #print-block-notice,
+  .print-block-notice {
+    display: flex !important;
+    visibility: visible !important;
+    align-items: center;
+    justify-content: center;
+    min-height: 90vh;
+    padding: 40px;
+    text-align: center;
+    font-family: 'Cairo', 'Plus Jakarta Sans', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    color: #1E2C32 !important;
+    border: 2px solid #B38E44;
+    border-radius: 16px;
   }
 }

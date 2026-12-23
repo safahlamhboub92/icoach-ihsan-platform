@@ -60,6 +60,13 @@
       arDesc: 'السماح بطباعة الصفحات أو تنزيل العجلات والملخصات.',
       enDesc: 'Allow printing pages and exporting wheels/summaries.',
     },
+    {
+      key: 'can_view_tools',
+      arLabel: 'تبويب الأدوات التفاعلية (Tools Studio)',
+      enLabel: 'Tools Studio Tab',
+      arDesc: 'مكتبة الأدوات الـ 7 — متاحة للمدير والمدرّب والمتدرب فقط (مقفولة دائماً عن العميل).',
+      enDesc: '7 practical coaching tools — available to Admin, Trainer, and Trainee only (locked off for Client).',
+    },
   ];
 
   const DEFAULT_ROLE_PERMS_CLIENT = {
@@ -76,6 +83,7 @@
       can_view_progress_chart: true,
       can_see_admin_in_progress: true,
       can_export_print: true,
+      can_view_tools: true,
     },
     trainer: {
       role: 'trainer',
@@ -90,6 +98,7 @@
       can_view_progress_chart: true,
       can_see_admin_in_progress: false,
       can_export_print: true,
+      can_view_tools: true,
     },
     coach: {
       role: 'coach',
@@ -104,6 +113,7 @@
       can_view_progress_chart: false,
       can_see_admin_in_progress: false,
       can_export_print: true,
+      can_view_tools: true,
     },
     client: {
       role: 'client',
@@ -118,6 +128,7 @@
       can_view_progress_chart: false,
       can_see_admin_in_progress: false,
       can_export_print: true,
+      can_view_tools: false,
     },
   };
 
@@ -190,8 +201,8 @@
 
   function statusLabel(status, ar) {
     const map = ar
-      ? { active: 'نشط', invited: 'بانتظار القبول', suspended: 'معلّق' }
-      : { active: 'Active', invited: 'Invited', suspended: 'Suspended' };
+      ? { pending_approval: 'بانتظار الموافقة', active: 'نشط', invited: 'بانتظار القبول', suspended: 'معلّق' }
+      : { pending_approval: 'Pending Approval', active: 'Active', invited: 'Invited', suspended: 'Suspended' };
     return map[status] || status;
   }
 
@@ -203,6 +214,7 @@
   function statusBadgeClass(status) {
     if (status === 'active') return 'badge-emerald';
     if (status === 'suspended') return 'badge-rose';
+    if (status === 'pending_approval') return 'badge-amber';
     return 'badge-gold';
   }
 
@@ -306,6 +318,11 @@
     }
     if (act === 'resend_invite') {
       return ar ? 'إعادة إرسال رابط الدعوة بالبريد' : 'Re-sent email invite link';
+    }
+    if (act === 'approve_user') {
+      return ar
+        ? `الموافقة على متدرب (${roleLabel(d.role || 'coach', true)}) بمحاضرات [${formatSessionsShort(d.unlocked_sessions_override)}]`
+        : `Approved trainee (${roleLabel(d.role || 'coach', false)}) with sessions [${formatSessionsShort(d.unlocked_sessions_override)}]`;
     }
     if (act === 'delete_user') {
       return ar
@@ -522,6 +539,7 @@
 
           <select class="select admin-quick-select" data-change-action="adminStatusFilter" aria-label="Status Filter">
             <option value="all" ${sf === 'all' ? 'selected' : ''}>${ar ? 'كل الحالات' : 'All Statuses'}</option>
+            <option value="pending_approval" ${sf === 'pending_approval' ? 'selected' : ''}>${statusLabel('pending_approval', ar)}</option>
             <option value="active" ${sf === 'active' ? 'selected' : ''}>${statusLabel('active', ar)}</option>
             <option value="invited" ${sf === 'invited' ? 'selected' : ''}>${statusLabel('invited', ar)}</option>
             <option value="suspended" ${sf === 'suspended' ? 'selected' : ''}>${statusLabel('suspended', ar)}</option>
@@ -591,7 +609,13 @@
                       )).join('')}
                     </select>
 
-                    ${canQuickUnlockAll ? `
+                    ${u.status === 'pending_approval' ? `
+                      <button type="button" data-action="adminApproveUser" data-arg="${esc(u.id)}" class="btn btn-emerald" style="padding:5px 10px;">
+                        ✓ ${ar ? 'موافقة (S1–8)' : 'Approve (S1–8)'}
+                      </button>
+                    ` : ''}
+
+                    ${canQuickUnlockAll && u.status !== 'pending_approval' ? `
                       <button type="button" data-action="adminQuickUnlockAll" data-arg="${esc(u.id)}" class="btn btn-emerald" style="padding:5px 10px;">
                         🔓 ${ar ? 'فتح الـ 10' : 'Unlock All 10'}
                       </button>
@@ -721,7 +745,8 @@
               </thead>
               <tbody>
                 ${PERMISSION_KEYS.map((pk) => {
-                  const allNonAdminOn = nonAdminRoles.every((r) => Boolean(getRolePermissionRow(r)[pk.key]));
+                  const effRoles = pk.key === 'can_view_tools' ? ['trainer', 'coach'] : nonAdminRoles;
+                  const allNonAdminOn = effRoles.every((r) => Boolean(getRolePermissionRow(r)[pk.key]));
                   return `
                     <tr>
                       <td style="min-width:220px;">
@@ -730,7 +755,8 @@
                       </td>
                       ${ROLE_ORDER.map((r) => {
                         const row = getRolePermissionRow(r);
-                        const on = Boolean(row[pk.key]);
+                        const lockedClientTools = pk.key === 'can_view_tools' && r === 'client';
+                        const on = lockedClientTools ? false : Boolean(row[pk.key]);
                         const switchDisabled = pk.key === 'can_switch_view_mode' && !(row.can_view_coach_mode && row.can_view_client_mode);
                         return `
                           <td style="text-align:center;">
@@ -738,9 +764,9 @@
                               data-action="adminToggleRolePerm"
                               data-arg="${esc(r)}"
                               data-arg2="${esc(pk.key)}"
-                              ${switchDisabled || adminUiState.loading ? 'disabled' : ''}
+                              ${switchDisabled || lockedClientTools || adminUiState.loading ? 'disabled' : ''}
                               class="perm-toggle-btn ${on ? 'is-on' : 'is-off'}">
-                              ${on ? (ar ? '✓ ظاهر' : '✓ Shown') : (ar ? '✕ مخفي' : '✕ Hidden')}
+                              ${lockedClientTools ? (ar ? '🔒 مقفول' : '🔒 Locked') : (on ? (ar ? '✓ ظاهر' : '✓ Shown') : (ar ? '✕ مخفي' : '✕ Hidden'))}
                             </button>
                           </td>
                         `;
@@ -1200,6 +1226,7 @@
   function renderAdminWorkspace(DATA, state, accessCtx) {
     const ar = state.lang === 'ar';
     const totalUsers = adminUiState.users.length;
+    const pendingApprovals = adminUiState.users.filter((u) => u.status === 'pending_approval').length;
     const pendingInvites = adminUiState.users.filter((u) => u.status === 'invited').length;
     const cohortsCount = adminUiState.cohorts.filter((c) => (c.status || 'active') === 'active').length;
     const aal = global.SupabaseClient ? global.SupabaseClient.getSessionAal() : 'aal1';
@@ -1244,6 +1271,10 @@
             <span class="small muted">${ar ? 'إجمالي المستخدمين' : 'Total Users'}</span>
             <strong class="admin-kpi-val">${totalUsers}</strong>
           </button>
+          <button type="button" data-action="adminKpiClick" data-arg="pending_approvals" class="admin-kpi-card">
+            <span class="small muted">${ar ? 'طلبات بانتظار الموافقة' : 'Pending Approvals'}</span>
+            <strong class="admin-kpi-val" style="color:${pendingApprovals > 0 ? '#9F1239' : '#1E2C32'};">${pendingApprovals}</strong>
+          </button>
           <button type="button" data-action="adminKpiClick" data-arg="pending_invites" class="admin-kpi-card">
             <span class="small muted">${ar ? 'دعوات بانتظار القبول' : 'Pending Invites'}</span>
             <strong class="admin-kpi-val" style="color:#B45309;">${pendingInvites}</strong>
@@ -1251,10 +1282,6 @@
           <button type="button" data-action="adminKpiClick" data-arg="cohorts" class="admin-kpi-card">
             <span class="small muted">${ar ? 'الدفعات النشطة' : 'Active Cohorts'}</span>
             <strong class="admin-kpi-val" style="color:#065F46;">${cohortsCount}</strong>
-          </button>
-          <button type="button" data-action="adminKpiClick" data-arg="mfa" class="admin-kpi-card">
-            <span class="small muted">${ar ? 'حالة الأمان (2FA)' : '2FA Security'}</span>
-            <strong class="admin-kpi-val" style="color:${aal === 'aal2' ? '#065F46' : '#1E2C32'};">${has2fa ? esc(aal.toUpperCase()) : (ar ? 'اختياري' : 'Optional')}</strong>
           </button>
         </div>
 

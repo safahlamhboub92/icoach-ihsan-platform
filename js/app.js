@@ -5,7 +5,8 @@
   let state = global.Storage.loadState();
   let questionIndex = [];
   let activeModal = null; // null | 'map' | 'security' | 'admin' | 'trainer' | 'account'
-  let activeView = 'course'; // 'course' | 'admin'
+  let activeView = 'course'; // 'course' | 'tools' | 'admin'
+  let gateTab = 'login'; // 'login' | 'register'
   let requestedAdminEntry = false;
   let companionOpen = false;
   let toastTimer = null;
@@ -32,6 +33,7 @@
       can_view_progress_chart: true,
       can_see_admin_in_progress: true,
       can_export_print: true,
+      can_view_tools: true,
     },
     trainer: {
       can_view_coach_mode: true,
@@ -43,6 +45,7 @@
       can_view_progress_chart: true,
       can_see_admin_in_progress: false,
       can_export_print: true,
+      can_view_tools: true,
     },
     coach: {
       can_view_coach_mode: true,
@@ -54,6 +57,7 @@
       can_view_progress_chart: false,
       can_see_admin_in_progress: false,
       can_export_print: true,
+      can_view_tools: true,
     },
     client: {
       can_view_coach_mode: false,
@@ -65,6 +69,7 @@
       can_view_progress_chart: false,
       can_see_admin_in_progress: false,
       can_export_print: true,
+      can_view_tools: false,
     },
   };
 
@@ -73,6 +78,7 @@
   }
 
   function hasPerm(key) {
+    if (key === 'can_view_tools' && accessCtx.role === 'client') return false;
     if (accessCtx.mode !== 'supabase') return true;
     const perms = accessCtx.permissions || getDefaultPermissions(accessCtx.role);
     if (key === 'can_see_admin_in_progress' && accessCtx.role !== 'admin') return false;
@@ -99,6 +105,9 @@
     }
     if (accessCtx.role !== 'admin' && !hasPerm('can_view_progress_chart') && activeModal === 'trainer') {
       activeModal = null;
+    }
+    if (!hasPerm('can_view_tools') && activeView === 'tools') {
+      activeView = 'course';
     }
   }
 
@@ -187,7 +196,24 @@
     toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
   }
 
-  function copyText(text) {
+  function notifyProtectionBlock(kind) {
+    const ar = getActiveLangForGate() === 'ar';
+    if (kind === 'screenshot') {
+      showToast(ar ? '🛡️ التصوير (Screenshot) غير مسموح لحماية المحتوى' : '🛡️ Screenshots are blocked to protect program IP');
+    } else if (kind === 'print') {
+      showToast(ar ? '🛡️ الطباعة غير مسموحة لحماية الملكية الفكرية' : '🛡️ Printing is disabled for content protection');
+    } else if (kind === 'devtools') {
+      showToast(ar ? '🛡️ أدوات المطور مقفولة لحماية المحتوى' : '🛡️ Inspector shortcuts are blocked');
+    } else {
+      showToast(ar ? '🛡️ نسخ المحتوى غير مسموح لحماية الملكية الفكرية' : '🛡️ Copying content is disabled');
+    }
+  }
+
+  function copyText(text, allowAdmin) {
+    if (!allowAdmin) {
+      notifyProtectionBlock('copy');
+      return;
+    }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
     } else {
@@ -240,34 +266,103 @@
     gateLastArgs = { errorMsg: errorMsg || '', noticeMsg: noticeMsg || '' };
     const isAr = getActiveLangForGate() === 'ar';
     const esc = global.Security.escapeHTML;
+    const isReg = gateTab === 'register';
     showGateHTML(`
-      <div class="modal-panel stack-md" style="max-width:460px;text-align:center;">
+      <div class="modal-panel stack-md" style="max-width:480px;text-align:center;">
         <div style="width:68px;height:58px;margin:0 auto;">${global.SvgDiagrams.getBrandLogoSVG()}</div>
-        <h1 id="gate-title" class="h2">🔐 ${isAr ? 'تسجيل الدخول — i Coach | Ihsan Coach' : 'Sign In — i Coach | Ihsan Coach'}</h1>
-        <p class="muted small" style="margin:0;">${isAr
-          ? 'الوصول مقتصر على الحسابات المدعوة فقط. يتم التحقق من صلاحياتك والمحاضرات المفتوحة عبر الخادم.'
-          : 'Invite-only access. Your RBAC role and cohort sessions are verified server-side via Supabase Auth.'}</p>
-        <div class="stack-sm" style="text-align:start;">
-          <div>
-            <label class="small" style="font-weight:700;">${isAr ? 'البريد الإلكتروني' : 'Email'}</label>
-            <input id="sb-login-email" class="input" type="email" autocomplete="email" dir="ltr" placeholder="name@example.com" />
-          </div>
-          <div>
-            <label class="small" style="font-weight:700;">${isAr ? 'كلمة المرور' : 'Password'}</label>
-            <input id="sb-login-pass" class="input" type="password" autocomplete="current-password" placeholder="••••••••••••" />
-          </div>
-          ${errorMsg ? `<div class="panel-rose small" style="font-weight:700;">✕ ${esc(errorMsg)}</div>` : ''}
-          ${noticeMsg ? `<div class="panel-emerald small" style="font-weight:700;">✓ ${esc(noticeMsg)}</div>` : ''}
-          <button type="button" data-action="sbLogin" class="btn btn-gold" style="padding:12px;font-size:14px;">🔓 ${isAr ? 'دخول للمنصة' : 'Sign In to Platform'}</button>
+        <h1 id="gate-title" class="h2">🔐 ${isReg
+          ? (isAr ? 'تسجيل متدرب جديد — i Coach' : 'New Trainee Registration — i Coach')
+          : (isAr ? 'تسجيل الدخول — i Coach | Ihsan Coach' : 'Sign In — i Coach | Ihsan Coach')}</h1>
+
+        <div class="row-wrap" style="gap:6px;justify-content:center;">
+          <button type="button" data-action="switchGateTab" data-arg="login" class="btn ${!isReg ? 'btn-dark' : 'btn-cream'}" style="flex:1;">
+            🔓 ${isAr ? 'تسجيل الدخول' : 'Sign In'}
+          </button>
+          <button type="button" data-action="switchGateTab" data-arg="register" class="btn ${isReg ? 'btn-dark' : 'btn-cream'}" style="flex:1;">
+            📝 ${isAr ? 'تسجيل متدرب جديد' : 'Register Trainee'}
+          </button>
         </div>
+
+        ${isReg ? `
+          <div class="panel-gold small" style="text-align:start;font-weight:700;">
+            ⏳ ${isAr
+              ? 'التسجيل مخصص للمتدربين فقط (Coach Trainee)، ويخضع لموافقة الإدارة، ويتيح المحاضرات من 1 إلى 8 فقط.'
+              : 'Registration is for Coach Trainees only, requires Admin approval, and unlocks Sessions 1–8 only.'}
+          </div>
+          <div class="stack-sm" style="text-align:start;">
+            <div>
+              <label class="small" style="font-weight:700;">${isAr ? 'الاسم الكامل *' : 'Full Name *'}</label>
+              <input id="sb-reg-name" class="input" type="text" autocomplete="name" placeholder="${isAr ? 'اكتب اسمك الكامل...' : 'Your full name...'}" />
+            </div>
+            <div>
+              <label class="small" style="font-weight:700;">${isAr ? 'البريد الإلكتروني *' : 'Email *'}</label>
+              <input id="sb-reg-email" class="input" type="email" autocomplete="email" dir="ltr" placeholder="name@example.com" />
+            </div>
+            <div>
+              <label class="small" style="font-weight:700;">${isAr ? 'كلمة المرور (10 أحرف على الأقل) *' : 'Password (10+ characters) *'}</label>
+              <input id="sb-reg-pass" class="input" type="password" autocomplete="new-password" placeholder="••••••••••••" />
+            </div>
+            <div>
+              <label class="small" style="font-weight:700;">${isAr ? 'تأكيد كلمة المرور *' : 'Confirm Password *'}</label>
+              <input id="sb-reg-pass-confirm" class="input" type="password" autocomplete="new-password" placeholder="••••••••••••" />
+            </div>
+            ${errorMsg ? `<div class="panel-rose small" style="font-weight:700;">✕ ${esc(errorMsg)}</div>` : ''}
+            ${noticeMsg ? `<div class="panel-emerald small" style="font-weight:700;">✓ ${esc(noticeMsg)}</div>` : ''}
+            <button type="button" data-action="sbRegisterTrainee" class="btn btn-gold" style="padding:12px;font-size:14px;">📝 ${isAr ? 'إرسال طلب التسجيل' : 'Submit Registration Request'}</button>
+          </div>
+        ` : `
+          <p class="muted small" style="margin:0;">${isAr
+            ? 'سجّل دخولك للوصول إلى محاضراتك وأدوات الكوتشنج المعتمدة لك.'
+            : 'Sign in to access your authorized coaching sessions and tools.'}</p>
+          <div class="stack-sm" style="text-align:start;">
+            <div>
+              <label class="small" style="font-weight:700;">${isAr ? 'البريد الإلكتروني' : 'Email'}</label>
+              <input id="sb-login-email" class="input" type="email" autocomplete="email" dir="ltr" placeholder="name@example.com" />
+            </div>
+            <div>
+              <label class="small" style="font-weight:700;">${isAr ? 'كلمة المرور' : 'Password'}</label>
+              <input id="sb-login-pass" class="input" type="password" autocomplete="current-password" placeholder="••••••••••••" />
+            </div>
+            ${errorMsg ? `<div class="panel-rose small" style="font-weight:700;">✕ ${esc(errorMsg)}</div>` : ''}
+            ${noticeMsg ? `<div class="panel-emerald small" style="font-weight:700;">✓ ${esc(noticeMsg)}</div>` : ''}
+            <button type="button" data-action="sbLogin" class="btn btn-gold" style="padding:12px;font-size:14px;">🔓 ${isAr ? 'دخول للمنصة' : 'Sign In to Platform'}</button>
+          </div>
+        `}
+
         <div class="row-between small muted">
-          <button type="button" data-action="sbSendReset" class="btn" style="padding:4px 10px;">🔑 ${isAr ? 'نسيت كلمة المرور / إرسال رابط' : 'Reset Password'}</button>
+          ${!isReg ? `<button type="button" data-action="sbSendReset" class="btn" style="padding:4px 10px;">🔑 ${isAr ? 'نسيت كلمة المرور / إرسال رابط' : 'Reset Password'}</button>` : '<span></span>'}
           <button type="button" data-action="toggleGateLang" class="btn" style="padding:4px 10px;">${isAr ? 'English' : 'العربية'}</button>
         </div>
       </div>
     `);
-    const emailEl = document.getElementById('sb-login-email');
-    if (emailEl) emailEl.focus();
+    const focusEl = document.getElementById(isReg ? 'sb-reg-name' : 'sb-login-email');
+    if (focusEl) focusEl.focus();
+  }
+
+  function renderPendingApprovalGate(email, needsEmailConfirm) {
+    currentGateScreen = 'pending_approval';
+    gateLastArgs = { email: email || '', needsEmailConfirm: Boolean(needsEmailConfirm) };
+    const isAr = getActiveLangForGate() === 'ar';
+    const esc = global.Security.escapeHTML;
+    showGateHTML(`
+      <div class="modal-panel stack-md" style="max-width:460px;text-align:center;">
+        <div style="width:68px;height:58px;margin:0 auto;">${global.SvgDiagrams.getBrandLogoSVG()}</div>
+        <h1 id="gate-title" class="h2">⏳ ${isAr ? 'طلبك بانتظار موافقة الإدارة' : 'Pending Admin Approval'}</h1>
+        <p class="muted small" style="margin:0;line-height:1.7;">${isAr
+          ? (needsEmailConfirm
+            ? 'تم استلام طلب تسجيلك كمتدرب بنجاح. تحقّق من بريدك الإلكتروني (إن لزم)، وسيقوم مدير النظام بمراجعة الطلب والموافقة عليه لفتح المحاضرات 1 إلى 8.'
+            : 'تم تسجيل حسابك كمتدرب بنجاح وهو حالياً قيد المراجعة. فور موافقة مدير النظام ستُفتح لك المحاضرات من 1 إلى 8 ومكتبة الأدوات.')
+          : (needsEmailConfirm
+            ? 'Your trainee registration was submitted. Please check your email if required; an administrator will review and approve your access to Sessions 1–8.'
+            : 'Your trainee account is registered and awaiting administrator approval. Once approved, Sessions 1–8 and the Tools Studio will unlock.')}</p>
+        ${email ? `<div class="gold-card small" dir="ltr" style="font-weight:700;">${esc(email)}</div>` : ''}
+        <div class="row-wrap" style="gap:8px;justify-content:center;">
+          ${!needsEmailConfirm ? `<button type="button" data-action="sbRefreshApproval" class="btn btn-gold">↻ ${isAr ? 'تحديث الحالة' : 'Refresh Status'}</button>` : ''}
+          <button type="button" data-action="signOut" class="btn btn-dark">🚪 ${isAr ? 'تسجيل الخروج / العودة' : 'Sign Out'}</button>
+        </div>
+        <div><button type="button" data-action="toggleGateLang" class="btn" style="padding:4px 10px;">${isAr ? 'English' : 'العربية'}</button></div>
+      </div>
+    `);
   }
 
   function renderSetPasswordGate(flowType, errorMsg) {
@@ -386,6 +481,12 @@
       return;
     }
 
+    if (profile.status === 'pending_approval') {
+      accessCtx.profile = profile;
+      renderPendingApprovalGate(profile.email, false);
+      return;
+    }
+
     const factors = await global.SupabaseClient.listMfaFactors().catch(() => []);
     const verifiedFactors = factors.filter((f) => f.status === 'verified');
     const aal = global.SupabaseClient.getSessionAal();
@@ -434,6 +535,8 @@
     questionIndex = global.CompanionUI.buildQuestionIndex(DATA);
     gateMfaEnrollDraft = null;
     document.getElementById('gate-overlay').classList.add('hidden');
+    document.body.classList.add('content-protected');
+    global.Security.renderWatermark(`${profile.full_name ? profile.full_name + ' • ' : ''}${profile.email} • i Coach`);
     if (requestedAdminEntry && accessCtx.role === 'admin') {
       requestedAdminEntry = false;
       activeView = 'admin';
@@ -553,9 +656,10 @@
         <div class="header-controls">
           ${roleChip}
           ${isSb && accessCtx.role === 'admin' ? `<button type="button" data-action="toggleAdminView" class="hdr-btn-gold">${isAdminConsole ? '📚 ' + (ar ? 'عرض الدورة' : 'Course View') : '🛡️ ' + (ar ? 'لوحة الإدارة' : 'Admin Console')}</button>` : ''}
+          ${(hasPerm('can_view_tools') && accessCtx.role !== 'client') ? `<button type="button" data-action="toggleToolsView" class="hdr-btn ${activeView === 'tools' ? 'is-active' : ''}">🧰 ${ar ? 'الأدوات' : 'Tools'}</button>` : ''}
           ${isSb && (accessCtx.role === 'admin' || hasPerm('can_view_progress_chart')) ? `<button type="button" data-action="openModal" data-arg="trainer" class="hdr-btn">📊 ${ar ? 'تقدم الدفعات' : 'Cohorts'}</button>` : ''}
 
-          ${!isAdminConsole ? `
+          ${!isAdminConsole && activeView !== 'tools' ? `
           <select class="hdr-select" data-change-action="selectSession" aria-label="Session Switcher">
             ${DATA.sessions.map((s) => {
               const unlocked = isSessionUnlocked(s.id);
@@ -590,7 +694,7 @@
 
   function renderModuleNav() {
     const navEl = document.getElementById('module-nav');
-    if (activeView === 'admin' && accessCtx.mode === 'supabase' && accessCtx.role === 'admin') {
+    if ((activeView === 'admin' && accessCtx.mode === 'supabase' && accessCtx.role === 'admin') || activeView === 'tools') {
       navEl.classList.add('hidden');
       navEl.innerHTML = '';
       return;
@@ -696,6 +800,16 @@
   }
 
   function drawActiveCanvases() {
+    if (activeView === 'tools') {
+      if (Number(state.activeToolIdx || 0) === 1) {
+        if (state.toolsWheelKind === '6') {
+          requestAnimationFrame(() => global.SvgDiagrams.drawConcentricPetalWheel('tools-wheel-6', global.Session2_5View.getS4ValueSpokes(state.lang), state.s4Values, state.lang, null));
+        } else {
+          requestAnimationFrame(() => global.SvgDiagrams.drawConcentricPetalWheel('tools-wheel-7', global.Session2_5View.getS4StationSpokes(DATA, state.lang), state.s4Stations, state.lang, null));
+        }
+      }
+      return;
+    }
     if (state.activeSession === 1 && state.activeModule === 4) {
       requestAnimationFrame(() => global.SvgDiagrams.drawAfiyahWheel(DATA, state));
     } else if (state.activeSession === 3 && state.activeModule === 2 && state.s3GrowStage === 1) {
@@ -713,6 +827,11 @@
     const main = document.getElementById('main-content');
     if (activeView === 'admin' && accessCtx.mode === 'supabase' && accessCtx.role === 'admin') {
       main.innerHTML = global.AdminPanelUI.renderAdminWorkspace(DATA, state, accessCtx);
+      return;
+    }
+    if (activeView === 'tools' && hasPerm('can_view_tools') && accessCtx.role !== 'client' && global.ToolsView) {
+      main.innerHTML = global.ToolsView.render(DATA, state);
+      drawActiveCanvases();
       return;
     }
     let html = '';
@@ -883,6 +1002,14 @@
   // Export PNG Helpers
   // -------------------------------------------------------------------------
   function downloadAfiyahPNG() {
+    notifyProtectionBlock('print');
+  }
+
+  function downloadS4WheelPNG() {
+    notifyProtectionBlock('print');
+  }
+
+  function _unusedDisabledAfiyahPNG() {
     const exp = document.createElement('canvas');
     exp.width = 720; exp.height = 760;
     const ctx = exp.getContext('2d');
@@ -900,7 +1027,7 @@
     triggerPngDownload(exp, 'iCoach-Al-Afiyah-Wheel.png');
   }
 
-  function downloadS4WheelPNG(kind) {
+  function _unusedDisabledS4WheelPNG(kind) {
     const is7 = String(kind) === '7';
     const spokes = is7 ? global.Session2_5View.getS4StationSpokes(DATA, state.lang) : global.Session2_5View.getS4ValueSpokes(state.lang);
     const scores = is7 ? state.s4Stations : state.s4Values;
@@ -943,6 +1070,7 @@
       state.lang = state.lang === 'ar' ? 'en' : 'ar';
       applyDirectionAndMode();
       if (currentGateScreen === 'login') renderSupabaseLoginGate(gateLastArgs.errorMsg, gateLastArgs.noticeMsg);
+      else if (currentGateScreen === 'pending_approval') renderPendingApprovalGate(gateLastArgs.email, gateLastArgs.needsEmailConfirm);
       else if (currentGateScreen === 'set_password') renderSetPasswordGate(gateLastArgs.flowType, gateLastArgs.errorMsg);
       else if (currentGateScreen === 'mfa') renderMfaGate(gateLastArgs.factors, gateLastArgs.requireMfa, gateLastArgs.errorMsg);
       else if (currentGateScreen === 'suspended') renderSuspendedGate();
@@ -1038,6 +1166,12 @@
       activeView = 'course';
       companionOpen = false;
       gateMfaEnrollDraft = null;
+      gateTab = 'login';
+      document.body.classList.remove('content-protected');
+      document.body.classList.remove('content-shield-active');
+      if (global.Security && global.Security.renderWatermark) global.Security.renderWatermark('');
+      const curtain = document.getElementById('privacy-curtain');
+      if (curtain) curtain.classList.add('hidden');
       accessCtx = { mode: 'supabase', profile: null, unlockedSessions: [1], role: 'coach', permissions: null, hasVerifiedMfa: false, aal: 'aal1' };
       await global.SupabaseClient.signOut();
       renderModalAndDrawer();
@@ -1148,9 +1282,95 @@
         global.AdminPanelUI.loadTrainerOverview(accessCtx.role).then(() => { if (activeModal === 'trainer') renderModalAndDrawer(); });
       }
     },
+    switchGateTab: (arg) => {
+      gateTab = arg === 'register' ? 'register' : 'login';
+      renderSupabaseLoginGate('', '');
+    },
+    sbRegisterTrainee: async () => {
+      const name = (document.getElementById('sb-reg-name') || {}).value || '';
+      const email = (document.getElementById('sb-reg-email') || {}).value || '';
+      const pass = (document.getElementById('sb-reg-pass') || {}).value || '';
+      const conf = (document.getElementById('sb-reg-pass-confirm') || {}).value || '';
+      const isAr = getActiveLangForGate() === 'ar';
+      if (!name.trim()) return renderSupabaseLoginGate(isAr ? 'الاسم الكامل مطلوب.' : 'Full name is required.');
+      if (!email.trim()) return renderSupabaseLoginGate(isAr ? 'البريد الإلكتروني مطلوب.' : 'Email is required.');
+      if (pass.length < 10) return renderSupabaseLoginGate(isAr ? 'كلمة المرور يجب أن تكون 10 أحرف على الأقل.' : 'Password must be at least 10 characters.');
+      if (pass !== conf) return renderSupabaseLoginGate(isAr ? 'كلمتا المرور غير متطابقتين.' : 'Passwords do not match.');
+      try {
+        const res = await global.SupabaseClient.signUpTrainee(email.trim(), pass, name.trim());
+        if (res.session) {
+          await bootstrapSupabaseUser();
+        } else {
+          renderPendingApprovalGate(email.trim(), true);
+        }
+      } catch (e) {
+        renderSupabaseLoginGate(e.message || (isAr ? 'تعذّر إرسال طلب التسجيل.' : 'Registration failed.'));
+      }
+    },
+    sbRefreshApproval: async () => {
+      try {
+        await bootstrapSupabaseUser();
+      } catch (e) {
+        renderPendingApprovalGate((accessCtx.profile && accessCtx.profile.email) || '', false);
+      }
+    },
+    toggleToolsView: () => {
+      if (!hasPerm('can_view_tools') || accessCtx.role === 'client') {
+        showToast(state.lang === 'ar' ? 'تبويب الأدوات متاح للمدير والمدرّب والمتدرب فقط' : 'Tools Studio is unavailable for Client accounts');
+        return;
+      }
+      clearAllTimers();
+      activeModal = null;
+      companionOpen = false;
+      activeView = activeView === 'tools' ? 'course' : 'tools';
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    setToolIdx: (arg, arg2) => {
+      state.activeToolIdx = Math.max(0, Math.min(7, Number(arg || 0)));
+      if (arg2 === '6' || arg2 === '7') state.toolsWheelKind = arg2;
+      persist();
+      renderMain();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    setToolsWheelKind: (arg) => { state.toolsWheelKind = arg === '6' ? '6' : '7'; persist(); renderMain(); },
+    setToolsPermaIdx: (arg) => { state.toolsPermaIdx = Math.max(0, Math.min(4, Number(arg || 0))); persist(); renderMain(); },
+    setToolsGratStep: (arg) => { state.toolsGratStep = Math.max(0, Math.min(5, Number(arg || 0))); persist(); renderMain(); },
+    setToolsLadderLvl: (arg) => { state.toolsLadderLvl = Math.max(1, Math.min(16, Number(arg || 9))); persist(); renderMain(); },
+    toggleToolsLadderStations: () => { state.toolsLadderShowStations = state.toolsLadderShowStations === false; persist(); renderMain(); },
+    setToolsPatternTab: (arg) => { state.toolsPatternTab = Math.max(0, Math.min(3, Number(arg || 0))); persist(); renderMain(); },
+    setToolsEmotionQTab: (arg) => { state.toolsEmotionQTab = Number(arg) === 1 ? 1 : 0; persist(); renderMain(); },
+    toggleToolsGuiltTest: (arg) => {
+      if (!state.toolsGuiltTest) state.toolsGuiltTest = { q1: false, q2: false, q3: false };
+      state.toolsGuiltTest[arg] = !state.toolsGuiltTest[arg];
+      persist();
+      renderMain();
+    },
+    setToolsGuiltStep: (arg) => { state.toolsGuiltStep = Math.max(0, Math.min(4, Number(arg || 0))); persist(); renderMain(); },
+    setToolsPresenceQTab: (arg) => { state.toolsPresenceQTab = Number(arg) === 1 ? 1 : 0; persist(); renderMain(); },
+    adminApproveUser: async (userId) => {
+      const as = global.AdminPanelUI.state;
+      as.error = ''; as.notice = ''; as.loading = true;
+      refreshAdminUI();
+      try {
+        await global.SupabaseClient.callAdminApi('approve_user', {
+          user_id: userId,
+          unlocked_sessions_override: [1, 2, 3, 4, 5, 6, 7, 8],
+        });
+        as.notice = state.lang === 'ar'
+          ? '✓ تمت الموافقة على المتدرب وفتح المحاضرات 1 إلى 8.'
+          : '✓ Trainee approved with Sessions 1–8 unlocked.';
+        await global.AdminPanelUI.loadAdminOverview();
+      } catch (e) {
+        as.error = e.message || 'Approval failed.';
+      } finally {
+        as.loading = false;
+        refreshAdminUI();
+      }
+    },
     adminCopyBookmarkUrl: () => {
       const url = `${window.location.origin}${window.location.pathname}?admin=1`;
-      copyText(url);
+      copyText(url, true);
       showToast(state.lang === 'ar' ? '✓ تم نسخ رابط لوحة الإدارة المباشر' : '✓ Copied direct Admin Console URL');
     },
     adminToggleInviteDrawer: () => {
@@ -1173,6 +1393,8 @@
       as.error = ''; as.notice = '';
       if (arg === 'all_users') {
         as.tab = 'users'; as.roleFilter = 'all'; as.statusFilter = 'all'; as.cohortFilter = 'all';
+      } else if (arg === 'pending_approvals') {
+        as.tab = 'users'; as.roleFilter = 'all'; as.statusFilter = 'pending_approval'; as.cohortFilter = 'all';
       } else if (arg === 'pending_invites') {
         as.tab = 'users'; as.roleFilter = 'all'; as.statusFilter = 'invited'; as.cohortFilter = 'all';
       } else if (arg === 'cohorts') {
@@ -1815,11 +2037,7 @@
     },
     clearPinnedPlan: () => { state.pinnedQuestions = []; persist(); renderModalAndDrawer(); },
     printPage: () => {
-      if (!hasPerm('can_export_print')) {
-        showToast(state.lang === 'ar' ? 'الطباعة والتصدير غير متاحة لهذا الدور' : 'Print/export is disabled for your role');
-        return;
-      }
-      window.print();
+      notifyProtectionBlock('print');
     },
     copyRawText: (arg) => copyText(arg),
 
@@ -2144,15 +2362,56 @@
       state.s4Stations[arg] = Number(val);
       const vEl = document.getElementById('s4st-' + arg);
       if (vEl) vEl.textContent = val;
+      const tEl = document.getElementById('twval-7-' + arg);
+      if (tEl) tEl.textContent = val;
       const snap = (state.s4Snapshots7 || []).find((x) => x.id === state.s4Compare7Id);
-      global.SvgDiagrams.drawConcentricPetalWheel('stations7-canvas', global.Session2_5View.getS4StationSpokes(DATA, state.lang), state.s4Stations, state.lang, snap);
+      if (document.getElementById('stations7-canvas')) {
+        global.SvgDiagrams.drawConcentricPetalWheel('stations7-canvas', global.Session2_5View.getS4StationSpokes(DATA, state.lang), state.s4Stations, state.lang, snap);
+      }
+      if (document.getElementById('tools-wheel-7')) {
+        global.SvgDiagrams.drawConcentricPetalWheel('tools-wheel-7', global.Session2_5View.getS4StationSpokes(DATA, state.lang), state.s4Stations, state.lang, null);
+      }
       persist();
     } else if (act === 'updateS4Value') {
       state.s4Values[arg] = Number(val);
       const vEl = document.getElementById('s4vl-' + arg);
       if (vEl) vEl.textContent = val;
+      const tEl = document.getElementById('twval-6-' + arg);
+      if (tEl) tEl.textContent = val;
       const snap = (state.s4Snapshots6 || []).find((x) => x.id === state.s4Compare6Id);
-      global.SvgDiagrams.drawConcentricPetalWheel('values6-canvas', global.Session2_5View.getS4ValueSpokes(state.lang), state.s4Values, state.lang, snap);
+      if (document.getElementById('values6-canvas')) {
+        global.SvgDiagrams.drawConcentricPetalWheel('values6-canvas', global.Session2_5View.getS4ValueSpokes(state.lang), state.s4Values, state.lang, snap);
+      }
+      if (document.getElementById('tools-wheel-6')) {
+        global.SvgDiagrams.drawConcentricPetalWheel('tools-wheel-6', global.Session2_5View.getS4ValueSpokes(state.lang), state.s4Values, state.lang, null);
+      }
+      persist();
+    } else if (act === 'updateToolsPerma') {
+      if (!state.toolsPermaScores) state.toolsPermaScores = { P: 7, E: 6, R: 7, M: 7, A: 6 };
+      state.toolsPermaScores[arg] = Number(val);
+      const vEl = document.getElementById('tperma-' + arg);
+      if (vEl) vEl.textContent = `${val}/10`;
+      const bEl = document.getElementById('tperma-bar-' + arg);
+      if (bEl) bEl.style.width = `${Number(val) * 10}%`;
+      persist();
+    } else if (act === 'setToolsGuiltBefore') {
+      state.toolsGuiltBefore = Number(val);
+      const vEl = document.getElementById('tguilt-before-val');
+      if (vEl) vEl.textContent = `${val}/10`;
+      persist();
+      renderMain();
+    } else if (act === 'setToolsGuiltAfter') {
+      state.toolsGuiltAfter = Number(val);
+      const vEl = document.getElementById('tguilt-after-val');
+      if (vEl) vEl.textContent = `${val}/10`;
+      persist();
+      renderMain();
+    } else if (act === 'setToolsPresence') {
+      if (!state.toolsPresence) state.toolsPresence = {};
+      if (!state.toolsPresence[arg]) state.toolsPresence[arg] = { body: 7, mind: 6, heart: 6 };
+      state.toolsPresence[arg][arg2] = Number(val);
+      const vEl = document.getElementById(`tpres-${arg}-${arg2}`);
+      if (vEl) vEl.textContent = val;
       persist();
     } else if (act === 'setS2WorkshopNote') { state.s2WorkshopNotes[String(arg)] = val; persist(); }
     else if (act === 'setS3Gap') { state.s3GapLevel = Number(val); persist(); renderMain(); }
@@ -2242,6 +2501,9 @@
       global.AdminPanelUI.state.trainerCohortFilter = el.value || 'all';
       renderModalAndDrawer();
     }
+    else if (act === 'refreshToolsPresence') {
+      renderMain();
+    }
     else if (act === 'adminQuickRole') {
       const as = global.AdminPanelUI.state;
       as.error = ''; as.notice = ''; as.loading = true;
@@ -2286,6 +2548,13 @@
   // Boot
   window.addEventListener('DOMContentLoaded', async () => {
     applyDirectionAndMode();
+
+    if (global.Security && global.Security.installContentProtection) {
+      global.Security.installContentProtection({
+        isProtectedView: () => Boolean(DATA && activeView !== 'admin'),
+        onBlock: notifyProtectionBlock,
+      });
+    }
 
     const params = new URLSearchParams(window.location.search || '');
     if (params.get('admin') === '1' || window.location.hash === '#admin') {

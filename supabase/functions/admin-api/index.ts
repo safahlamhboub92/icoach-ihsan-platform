@@ -17,6 +17,7 @@ const PERMISSION_BOOL_KEYS = [
   'can_view_progress_chart',
   'can_export_print',
   'can_view_tools',
+  'show_watermark',
 ] as const;
 const PERMISSION_BOOL_SET = new Set<string>(PERMISSION_BOOL_KEYS);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

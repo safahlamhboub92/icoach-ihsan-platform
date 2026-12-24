@@ -67,6 +67,13 @@
       arDesc: 'مكتبة الأدوات الـ 7 — متاحة للمدير والمدرّب والمتدرب فقط (مقفولة دائماً عن العميل).',
       enDesc: '7 practical coaching tools — available to Admin, Trainer, and Trainee only (locked off for Client).',
     },
+    {
+      key: 'show_watermark',
+      arLabel: 'العلامة المائية الشفافة (Watermark)',
+      enLabel: 'Forensic Watermark',
+      arDesc: 'إظهار علامة مائية خفيفة جداً باسم وبريد المستخدم (يمكن إيقافها للأدوار الموثوقة).',
+      enDesc: 'Show an ultra-faint user watermark (toggleable per role).',
+    },
   ];
 
   const DEFAULT_ROLE_PERMS_CLIENT = {
@@ -84,6 +91,7 @@
       can_see_admin_in_progress: true,
       can_export_print: true,
       can_view_tools: true,
+      show_watermark: false,
     },
     trainer: {
       role: 'trainer',
@@ -99,6 +107,7 @@
       can_see_admin_in_progress: false,
       can_export_print: true,
       can_view_tools: true,
+      show_watermark: false,
     },
     coach: {
       role: 'coach',
@@ -114,6 +123,7 @@
       can_see_admin_in_progress: false,
       can_export_print: true,
       can_view_tools: true,
+      show_watermark: true,
     },
     client: {
       role: 'client',
@@ -129,6 +139,7 @@
       can_see_admin_in_progress: false,
       can_export_print: true,
       can_view_tools: false,
+      show_watermark: true,
     },
   };
 

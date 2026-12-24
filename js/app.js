@@ -34,6 +34,7 @@
       can_see_admin_in_progress: true,
       can_export_print: true,
       can_view_tools: true,
+      show_watermark: false,
     },
     trainer: {
       can_view_coach_mode: true,
@@ -46,6 +47,7 @@
       can_see_admin_in_progress: false,
       can_export_print: true,
       can_view_tools: true,
+      show_watermark: false,
     },
     coach: {
       can_view_coach_mode: true,
@@ -58,6 +60,7 @@
       can_see_admin_in_progress: false,
       can_export_print: true,
       can_view_tools: true,
+      show_watermark: true,
     },
     client: {
       can_view_coach_mode: false,
@@ -70,6 +73,7 @@
       can_see_admin_in_progress: false,
       can_export_print: true,
       can_view_tools: false,
+      show_watermark: true,
     },
   };
 
@@ -108,6 +112,16 @@
     }
     if (!hasPerm('can_view_tools') && activeView === 'tools') {
       activeView = 'course';
+    }
+  }
+
+  function applyWatermarkFromPermissions() {
+    if (!global.Security || !global.Security.renderWatermark) return;
+    if (accessCtx.mode === 'supabase' && accessCtx.profile && hasPerm('show_watermark')) {
+      const p = accessCtx.profile;
+      global.Security.renderWatermark(`${p.full_name ? p.full_name + ' • ' : ''}${p.email} • ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`);
+    } else {
+      global.Security.renderWatermark('');
     }
   }
 
@@ -564,7 +578,7 @@
     gateMfaEnrollDraft = null;
     document.getElementById('gate-overlay').classList.add('hidden');
     document.body.classList.add('content-protected');
-    global.Security.renderWatermark(`${profile.full_name ? profile.full_name + ' • ' : ''}${profile.email} • ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`);
+    applyWatermarkFromPermissions();
     if (requestedAdminEntry && accessCtx.role === 'admin') {
       requestedAdminEntry = false;
       activeView = 'admin';
@@ -1613,6 +1627,7 @@
         if (role === accessCtx.role && res && res.rolePermission) {
           accessCtx.permissions = res.rolePermission;
           enforceViewModeFromPermissions();
+          applyWatermarkFromPermissions();
         }
         as.notice = state.lang === 'ar' ? 'تم تحديث صلاحية العرض بنجاح.' : 'Tab visibility updated.';
         await global.AdminPanelUI.loadAdminOverview();

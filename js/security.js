@@ -360,7 +360,7 @@
     }
     const safeTxt = escapeHTML(text);
     const items = [];
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 6; i++) {
       items.push(`<span class="wm-stamp">${safeTxt}</span>`);
     }
     layer.innerHTML = items.join('');

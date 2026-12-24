@@ -1331,8 +1331,8 @@
               <span class="badge badge-gold" style="margin-bottom:6px;display:inline-flex;">🧰 ${ar ? 'مكتبة أدوات الكوتش التفاعلية' : 'Interactive Coach Tools Studio'}</span>
               <h1 class="h1" style="color:#FFFFFF;margin:0;">${ar ? 'أدوات برنامج I-Coach (7 أدوات عملية)' : 'I-Coach Program Tools (7 Practical Tools)'}</h1>
               <p class="small text-gold-lt" style="margin:4px 0 0;">${ar
-                ? 'إعداد: كوتش نهى إسماعيل وكوتش فاطمة الليثي'
-                : 'Prepared by Coach Noha Ismail & Coach Fatma Elleithy'}</p>
+                ? 'إعداد: كوتش نهى إسماعيل'
+                : 'Prepared by Coach Noha Ismail'}</p>
             </div>
             <button type="button" data-action="toggleToolsView" class="btn btn-cream">
               📚 ${ar ? 'العودة للدورة' : 'Back to Course'}
